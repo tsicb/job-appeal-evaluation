@@ -1,6 +1,6 @@
 # 現行アプリの構成・契約
 
-基準：App v5.23.0（2026-11-28）。実装の正本はindex.html。外部サービスのソースや実デプロイは本リポジトリに含まれない。
+基準：App v5.24.0（2026-11-28）。実装の正本はindex.html。外部サービスのソースや実デプロイは本リポジトリに含まれない。
 
 ## 全体の流れ
 
@@ -105,3 +105,10 @@ gasRequestObjectで要求を組み立てる。case_id、request_id、作成時�
 ### v5.23.0のSTEP5意味判定
 
 criterionPatternMatchesの既存判定にNo.13/53/65の限定的な補完を追加。bonusExcerptContextMatchesはjob_excerptのみSTEP1原稿全文の見出しと照合し、一意で直下にある支給額・月数の記載を認識する。interviewChoiceMatchesは面接形式の選択表現、burdenReductionMechanismMatchesは具体的な負担軽減・ログ管理と残業防止を認識。既存ルール定数、他No.、issueコード/レベル、停止条件は維持する。原稿なしや曖昧な文脈では従来判定。意味や事実の完全な保証ではない。全プロンプト・応答契約・正規化/最終組立/GAS要求は変更しない。
+
+
+### v5.24.0のSTEP5参照・引用判定
+
+警告パスのanalysis_rows[i]は0始まりの位置、analysis_rows[No.N]は評価No.を意味する。issueAnalysisRow / issueNo / resolveIssuePathValueで解決し、finalIssueActualValues・issueActualExpression・humanFinalIssue・groupIssuesForDisplay・gasRequestObjectのquality_reviewで対象を統一。パスから実値を優先し、別行を二重表示しない。GAS要求の構造とllm_resultは維持する。
+
+jobExcerptMatchesは連続引用に加え、独立した行「［別箇所からの引用］」（半角括弧も許容）で区切った各断片を原稿全文と照合する。装飾だけの罫線を除外し、区切りなしの離れた引用は推測で補完しない。v6.1の引用指示と任意レビュー指示にこの契約を明記。応答3.3構造は変更しない。specificTaskDetailsMatchはNo.50の既存判定に、異なる具体作業種類の非重複2箇所以上を追加。旧ルール・他No.・重大度は維持。意味・事実の完全な検証ではない。

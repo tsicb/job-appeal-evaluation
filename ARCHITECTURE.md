@@ -1,6 +1,6 @@
 # 現行アプリの構成・契約
 
-基準：App v5.20.0（2026-11-28）。実装の正本はindex.html。外部サービスのソースや実デプロイは本リポジトリに含まれない。
+基準：App v5.21.0（2026-11-28）。実装の正本はindex.html。外部サービスのソースや実デプロイは本リポジトリに含まれない。
 
 ## 全体の流れ
 
@@ -9,7 +9,7 @@
 | 1 | 案件・求人原稿・企業情報を入力 | GitHub Pages |
 | 2 | 調査プロンプトをコピーしGeminiで実行 | Gemini（通常Carbon推奨） |
 | 3 | 企業調査JSONを貼り付け | アプリで解析・検証 |
-| 4 | 分析プロンプトをコピーし専用Gemで実行 | Gemini Gem |
+| 4 | 分析プロンプトをコピーし選択した方式で実行 | 専用Gem（標準）／通常Gemini（比較検証） |
 | 5 | 分析JSONを貼り付け、確認後Sheets作成 | アプリで最終組立・検証、GASで帳票生成 |
 
 アプリは単一HTMLにUI、CSS、JS、プロンプト、評価定義を含む。Geminiは現状ブラウザ上の手動コピー・貼付けで利用し、モデル選択はユーザーがGemini側で行う。APIから自動推論する構成ではない。
@@ -43,9 +43,9 @@ research_schema_version, case_id, checked_at, research_scope, entities, sources,
 
 parseStructuredResponseは直接JSON、コードフェンス、バランスしたJSON等を探索し、既知の無効エスケープやMarkdown URLを補正する。normalizeResearchResponseは旧2.0と既知のcoverageカテゴリ表記を補正。validateResearchResultで構造・型・ID・許可値等を確認する。validateResearchInputは表示・保存を担う。採用済み成功TARGETソースがない場合などは停止。調査量不足は参考チェック（TARGET_RESEARCH_DEPTH）であり、件数だけで処理を止めない。採用根拠のある市場参照企業が0社の場合も参考チェック。
 
-## STEP4：現行の専用Gem
+## STEP4：分析方式（専用Gem／通常Gemini）
 
-proPromptTemplate（v5.11）をbuildProPromptで生成。調査の構造エラーがあれば生成しない。主な入力ブロック：
+proPromptTemplate（v5.11、標準gem）またはanalysisPromptV6Template（v6.0、比較carbon）をbuildProPromptで生成。currentAnalysisMethod / analysisDestination / updateAnalysisMethodUiで方式とコピー先を選ぶ。通常版のみ単一パスの置換を使用し、原稿全文が必須。方式切替で回答を消さず、新規案件・設定リセットではgemへ戻す。調査の構造エラーがあれば生成しない。主な入力ブロック：
 ANALYSIS_INPUT / JOB_TEXT / RESEARCH_EVIDENCE_JSON / EVIDENCE_CATALOG_DO_NOT_OUTPUT / ALLOWED_EVIDENCE_REFS / ANALYSIS_CRITERIA_REFERENCE_DO_NOT_OUTPUT。
 
 - canonicalFinalSources：採用かつsuccessの調査ソースを抽出しRnnnをSnnnへ対応づける。事実文字列・ソース制約・confidenceを生成。
@@ -59,7 +59,7 @@ ANALYSIS_INPUT / JOB_TEXT / RESEARCH_EVIDENCE_JSON / EVIDENCE_CATALOG_DO_NOT_OUT
 分析応答response_schema_version 3.3の最上位12キー（現行プロンプト指定）：
 response_schema_version, case_id, employment_type, employment_basis_quote, analysis_rows, strength_items, strength_overall_note, summary, sales_talks, story_talks, unresolved_items, warnings。
 
-詳細な出力契約は現行GemのKnowledge（gem_response_schema_v3.3_minimal.txt）にも依存。原本を取得して照合するまでは、アプリコードだけでKnowledge全体を再現できるとはみなさない。
+従来方式の詳細な出力契約は現行GemのKnowledge（gem_response_schema_v3.3_minimal.txt）にも依存。通常版では必要な出力契約を第7節に自己完結させる。原稿訴求重要度は未提供。修正・レビュー指示は共通化し、最初の応答契約に従って回答を生成した同じチャットで実行する。
 
 ## STEP5：最終組立・判定
 
@@ -93,4 +93,4 @@ gasRequestObjectで要求を組み立てる。case_id、request_id、作成時�
 
 ## 今後の構成（未実装）
 
-まず2段階版のSTEP4を、専用Gemに依存しない完全プロンプトで通常Carbonに渡す構成へ移行する。Skillは必要性が判明した場合の代替候補。現行Gemの指示・Knowledgeの棚卸し、公開可否確認、比較試験を先行する。API自動化や調査・分析の一括処理は別工程。単に通常Geminiへのリンクを変更するだけでは、Gem非依存化の完了とはしない。
+2段階版のSTEP4には専用Gemに依存しない完全プロンプトの比較検証モードを実装済み。実回答を比較し、標準方式への移行可否を判断する。Skillは必要性が判明した場合の代替候補。現行Gemの指示・Knowledgeの棚卸し、公開可否確認、比較試験を先行する。API自動化や調査・分析の一括処理は別工程。単に通常Geminiへのリンクを変更するだけでは、Gem非依存化の完了とはしない。

@@ -1,0 +1,96 @@
+# 現行アプリの構成・契約
+
+基準：App v5.20.0（2026-11-28）。実装の正本はindex.html。外部サービスのソースや実デプロイは本リポジトリに含まれない。
+
+## 全体の流れ
+
+| STEP | 利用者の操作 | 主な担当 |
+|---|---|---|
+| 1 | 案件・求人原稿・企業情報を入力 | GitHub Pages |
+| 2 | 調査プロンプトをコピーしGeminiで実行 | Gemini（通常Carbon推奨） |
+| 3 | 企業調査JSONを貼り付け | アプリで解析・検証 |
+| 4 | 分析プロンプトをコピーし専用Gemで実行 | Gemini Gem |
+| 5 | 分析JSONを貼り付け、確認後Sheets作成 | アプリで最終組立・検証、GASで帳票生成 |
+
+アプリは単一HTMLにUI、CSS、JS、プロンプト、評価定義を含む。Geminiは現状ブラウザ上の手動コピー・貼付けで利用し、モデル選択はユーザーがGemini側で行う。APIから自動推論する構成ではない。
+
+## STEP2：調査プロンプト
+
+テンプレートとモードの対応：
+
+| select値 | script ID | 内容 |
+|---|---|---|
+| normal | researchPromptV41Template | 標準v4.1 |
+| v40 | researchPromptV4Template | 比較用v4.0 |
+| compare | researchPromptTemplate | 通常Gemini・v3.1 |
+| deep | researchPromptTemplate | Deep Research・v3.1 |
+
+currentResearchMethod / updateResearchMethodUi / buildResearchPromptが担当。v4系は求人原稿・URLを含む入力JSONを生成し、置換コールバックで一度だけ変数置換する。旧v3.1は従来fillを使用。conversionPromptTemplateは旧JSON化指示として残存するが通常操作には使わない。
+
+方式選択は保存される。通常モードの旧保存値normalはv4.1へ移行し、旧compare/deepは保持する。方式変更で貼付け済み回答は削除しない。
+
+## STEP3：調査データ
+
+research_schema_version = 2.1。最上位10キー：
+research_schema_version, case_id, checked_at, research_scope, entities, sources, coverage, market_contexts, unresolved_items, warnings。
+
+- entities：TARGETを1件、市場参照M01以降の連番、GENERALは任意。
+- sources：R001形式のID、entity、URL・取得状態・採用可否・時点・verified_facts。事実はF001形式のID、category、fact、applies_to、evidence_strength、limitations。
+- coverage：カテゴリごとの使用・調査済み採用なし・未調査。調査済みであるかはAIの記録に依存する。
+- market_contexts：テーマ別の比較対象・比較可能性・制約。
+- unresolved_items：商談等で確認すべき質問と理由。
+- 調査不能時はresearch_schema_version、case_id、error（code/message）からなるエラー応答を受ける。WEB_RESEARCH_UNAVAILABLEとTARGET_NO_ADOPTED_SOURCEは再調査指示につながる。
+
+parseStructuredResponseは直接JSON、コードフェンス、バランスしたJSON等を探索し、既知の無効エスケープやMarkdown URLを補正する。normalizeResearchResponseは旧2.0と既知のcoverageカテゴリ表記を補正。validateResearchResultで構造・型・ID・許可値等を確認する。validateResearchInputは表示・保存を担う。採用済み成功TARGETソースがない場合などは停止。調査量不足は参考チェック（TARGET_RESEARCH_DEPTH）であり、件数だけで処理を止めない。採用根拠のある市場参照企業が0社の場合も参考チェック。
+
+## STEP4：現行の専用Gem
+
+proPromptTemplate（v5.11）をbuildProPromptで生成。調査の構造エラーがあれば生成しない。主な入力ブロック：
+ANALYSIS_INPUT / JOB_TEXT / RESEARCH_EVIDENCE_JSON / EVIDENCE_CATALOG_DO_NOT_OUTPUT / ALLOWED_EVIDENCE_REFS / ANALYSIS_CRITERIA_REFERENCE_DO_NOT_OUTPUT。
+
+- canonicalFinalSources：採用かつsuccessの調査ソースを抽出しRnnnをSnnnへ対応づける。事実文字列・ソース制約・confidenceを生成。
+- finalSourceLimitations：ソースと事実単位のlimitationsを重複除去して結合。
+- allowedEvidenceRefs：JOB_TEXTと採用済みS ID。
+- canonicalResearchCoverage：採用済みソースから最終用の根拠種別別coverageを機械生成。
+- analysisRowsSkeletons：REQUIRED_NOS、CRITERIA_BY_NO等を参照し雇用形態別の評価No.・定義を渡す。入力の雇用形態ヒントがなければ両区分を渡す。
+
+原稿記載判定はJOB_TEXTに基づき、外部調査の発見を原稿の記載あり判定に混ぜない。
+
+分析応答response_schema_version 3.3の最上位12キー（現行プロンプト指定）：
+response_schema_version, case_id, employment_type, employment_basis_quote, analysis_rows, strength_items, strength_overall_note, summary, sales_talks, story_talks, unresolved_items, warnings。
+
+詳細な出力契約は現行GemのKnowledge（gem_response_schema_v3.3_minimal.txt）にも依存。原本を取得して照合するまでは、アプリコードだけでKnowledge全体を再現できるとはみなさない。
+
+## STEP5：最終組立・判定
+
+parseStructuredResponse → validateProEnvelope → normalizeProResponse → validateGeminiResult → augmentFinalValidation → finalQualityState の流れ。現行3.3の簡略応答から、固定値・評価定義・根拠カタログ等をアプリで復元し、最終JSON 3.2へ組み立てる。旧3.2形式は互換読込。
+
+最終判定は、処理継続不可（blocking / red）、見直し推奨（reviewErrors）、参考チェック（warnings）、問題なし（green）を区別。amberでは確認しつつSheets作成へ進める場合がある。停止条件はFINAL_BLOCKING_CODESとisFinalBlockingIssueを参照。STEP3の全構造エラー停止とは区別する。
+
+| 契約 | 現行値 |
+|---|---|
+| 企業調査JSON | 2.1 |
+| 分析応答 | 3.3 |
+| 最終分析JSON | 3.2 |
+| ruleset_version | 2026-08-04-v1 |
+| analysis_policy_version | 2026-08-31-v5 |
+| evaluation_table_schema_version | 1.1 |
+| GAS要求schema_version | 2.0 |
+
+## GAS・Google Sheets
+
+gasRequestObjectで要求を組み立てる。case_id、request_id、作成時刻、案件入力、検証済み分析データ、確認事項等を既存契約で渡す。現行の評価資料由来メタデータにgem_knowledgeが含まれる。作成要求IDを保持し、非同期の結果照会を行う。既存のGAS WebアプリURL、認証・接続確認、帳票テンプレート、評価資料は現行運用に依存する。
+
+認証情報や接続先の詳細はここに複製しない。GASの実装・デプロイ・Script Properties・Sheetsの現行状態は別途確認が必要。文書やクライアントの確認だけで実サービスの成功を保証しない。Gem非依存化時も、可能な限りこの契約を維持する。
+
+## ブラウザ状態・回帰確認
+
+- localStorage KEY: job_appeal_prompt_maker_v5_3（OLD_KEYSによる旧保存読込あり）。state/save/readStored/load。
+- sessionStorage RETURN_GUIDE_KEY: job_appeal_return_target_v1。Geminiから戻ったときの案内。
+- 新規案件はresetResearch(true)とresetFinal(true)で両回答をクリアし新case_idを採番。接続設定は維持。
+- 既存案件の再読込・再分析リンク・結果照会・設定リセット等に影響する変更時は、実ブラウザで状態遷移を確認する。
+- 別版を同じPages originで運用する場合、保存キーを流用しない。旧キーの自動移行も意図なく実施しない。
+
+## 今後の構成（未実装）
+
+まず2段階版のSTEP4を、専用Gemに依存しない完全プロンプトで通常Carbonに渡す構成へ移行する。Skillは必要性が判明した場合の代替候補。現行Gemの指示・Knowledgeの棚卸し、公開可否確認、比較試験を先行する。API自動化や調査・分析の一括処理は別工程。単に通常Geminiへのリンクを変更するだけでは、Gem非依存化の完了とはしない。

@@ -1,6 +1,6 @@
 # 現行アプリの構成・契約
 
-基準：App v5.21.0（2026-11-28）。実装の正本はindex.html。外部サービスのソースや実デプロイは本リポジトリに含まれない。
+基準：App v5.22.0（2026-11-28）。実装の正本はindex.html。外部サービスのソースや実デプロイは本リポジトリに含まれない。
 
 ## 全体の流れ
 
@@ -9,7 +9,7 @@
 | 1 | 案件・求人原稿・企業情報を入力 | GitHub Pages |
 | 2 | 調査プロンプトをコピーしGeminiで実行 | Gemini（通常Carbon推奨） |
 | 3 | 企業調査JSONを貼り付け | アプリで解析・検証 |
-| 4 | 分析プロンプトをコピーし選択した方式で実行 | 専用Gem（標準）／通常Gemini（比較検証） |
+| 4 | 分析プロンプトをコピーし選択した方式で実行 | 専用Gem（標準）／通常Gemini（v6.0/v6.1比較検証） |
 | 5 | 分析JSONを貼り付け、確認後Sheets作成 | アプリで最終組立・検証、GASで帳票生成 |
 
 アプリは単一HTMLにUI、CSS、JS、プロンプト、評価定義を含む。Geminiは現状ブラウザ上の手動コピー・貼付けで利用し、モデル選択はユーザーがGemini側で行う。APIから自動推論する構成ではない。
@@ -60,6 +60,12 @@ ANALYSIS_INPUT / JOB_TEXT / RESEARCH_EVIDENCE_JSON / EVIDENCE_CATALOG_DO_NOT_OUT
 response_schema_version, case_id, employment_type, employment_basis_quote, analysis_rows, strength_items, strength_overall_note, summary, sales_talks, story_talks, unresolved_items, warnings。
 
 従来方式の詳細な出力契約は現行GemのKnowledge（gem_response_schema_v3.3_minimal.txt）にも依存。通常版では必要な出力契約を第7節に自己完結させる。原稿訴求重要度は未提供。修正・レビュー指示は共通化し、最初の応答契約に従って回答を生成した同じチャットで実行する。
+
+### v5.22.0の分析方式追加
+
+STEP4のselect値はgem（標準、proPromptTemplate v5.11）、carbon（analysisPromptV6Template v6.0）、carbon61（analysisPromptV61Template v6.1）。通常版は同じ入力変数14種類・同じ応答3.3契約・同じコピー先を使う。analysisVersionが表示用の版を選択する。保存値carbonは旧比較版のまま維持し、carbon61を明示選択する。新規案件・設定リセットは従来どおりgemへ戻る。通常版は原稿全文を必須とする。
+
+v6.1は意味分類・確認済み事実と追加確認の分離・根拠の出所/時点/範囲・因果と比較の留保継承を強化。v6.0および旧テンプレート、最終JSON組立・検証・GAS要求は変更しない。
 
 ## STEP5：最終組立・判定
 

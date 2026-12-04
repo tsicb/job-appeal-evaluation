@@ -5,6 +5,7 @@ on:
     paths:
       - 'followup.html'
       - 'followup.js'
+      - 'b-response.js'
       - 'followup-page.js'
       - 'lab/followup-analysis-v1.0.md'
       - 'index.html'

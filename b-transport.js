@@ -2,7 +2,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.BTransport=api;})(globalThis,function(){
 'use strict';
 const ENABLED=false; // Change only after approved GAS deployment and isolation review.
-const GAS_VERSIONS=Object.freeze(['3.9.0']);
+const GAS_VERSIONS=Object.freeze(['3.10.0']);
 const ORIGIN='https://tsicb.github.io';
 const ENDPOINT=/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 const REQ=/^req-b-[a-f0-9]{32}$/,CASE=/^case-b-[a-f0-9]{32}$/,TOKEN=/^[a-f0-9]{64}$/,ID=/^[A-Za-z0-9_-]{20,120}$/;

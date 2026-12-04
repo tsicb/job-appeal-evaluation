@@ -25,6 +25,18 @@ t('web option',()=>assert.ok(F.buildPrompt(tpl,fixture(),'相談','',true).inclu
 t('empty question',()=>assert.throws(()=>F.buildPrompt(tpl,fixture(),'  ','',true)));
 t('template mismatch',()=>assert.throws(()=>F.instructionPrefix('bad')));
 t('UI DOM and no persistence',()=>{const h=fs.readFileSync('followup.html','utf8'),s=fs.readFileSync('followup-page.js','utf8');new vm.Script(s);const ids=Array.from(h.matchAll(/id="([^"]+)"/g),m=>m[1]);assert.equal(new Set(ids).size,ids.length);for(const m of s.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);assert.ok(!/localStorage\s*\.\s*(setItem|removeItem|clear)|sessionStorage|innerHTML|document\.write|eval\(/.test(s));assert.ok(h.includes('content="no-referrer"'));});
+
+function bFixture(){
+ const i={target_company_name:'合成企業',job_title:'合成求人',job_text:'原文\n原文2',work_location:'合成地',employment_type_hint:'正社員',benchmark_mode:'AI選定型',proposal_count:5,proposal_length:100};
+ const a={schema_version:'b-json-0.1',variant:'strength',case:{company:i.target_company_name,job:i.job_title,location:i.work_location,employment:i.employment_type_hint,employment_basis:'原稿'},summary:'合成総括',research:{company_status:'未成立',comparison_status:'未成立',benchmark_mode:'AI選定型',checked_date:'不明',limitations:['外部未確認']},sources:[],benchmarks:[],strengths:[{id:'H01',refs:['J'],theme:'合成発見',kind:'訴求機会',finding:'原稿由来',value:'仮説',comparison:{status:'比較未確認',position:'比較未確認',benchmarks:[],reason:'未確認',refs:[]},use:'確認して活用',limit:'未確認',questions:[]}],targets:[],proposals:[],questions:[],sales_story:['1','2','3','4','5','6'],complete:true};
+ const meta={...i};delete meta.job_text;
+ return {schema_version:'1.0',analysis_route:'B',input:i,base:{'形式':'B帳票由来','資料の制約':['原稿診断は対象外'],'案件情報':meta,'実行条件（保存されている情報のみ）':{report_version:'b-report-1.0',company_identity_confirmed:'false'},'分析結果':a,'確認メモ':{warnings:[],normalized:[]},'読み取り時の参考チェック':[]},warnings:['外部未確認'],counts:{analysis:0,strength:1,priority:0,sales:0,story:6,sources:0,coverage:0,unresolved:1,review:0,proposals:0,facts:0,targets:0,benchmarks:0,questions:0,references:1}};
+}
+t('B accepted with no diagnosis',()=>assert.equal(F.validateData(bFixture()).counts.analysis,0));
+t('B prompt same fixed prefix and original J',()=>{const d=bFixture(),p=F.buildPrompt(tpl,d,'深掘り','追加なし',false);assert(p.startsWith(F.instructionPrefix(tpl)));assert(p.includes(d.input.job_text)&&p.includes('B（企業強み集中型）')&&p.includes('H01')&&p.includes('網羅原稿診断は対象外'));assert(!p.includes('f-b-validation'));});
+for(const mutate of [d=>d.analysis_route='C',d=>d.counts.analysis=64,d=>d.counts.references=99,d=>d.base['分析結果'].strengths[0].refs=['S999'],d=>d.base['分析結果'].strengths[0].refs=[],d=>d.base['確認メモ'].resume_token='SECRET',d=>d.input.request_id='SECRET',d=>d.base['案件情報'].job_title='異なる求人',d=>d.base['分析結果'].case.company='別表記',d=>d.input.job_text=''])t('B rejects mismatch or internal metadata',()=>{const d=bFixture();mutate(d);assert.throws(()=>F.validateData(d));});
+t('B confirmed company difference',()=>{const d=bFixture();d.base['分析結果'].case.company='別表記';d.base['実行条件（保存されている情報のみ）'].company_identity_confirmed='true';assert.equal(F.validateData(d).input.target_company_name,'合成企業');});
+
 console.log('FOLLOWUP_UI_TESTS: '+count+' PASS');
 
 

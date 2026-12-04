@@ -3,8 +3,8 @@ const assert=require('node:assert/strict'),T=require('../b-transport.js'),F=requ
 const endpoint='https://script.google.com/macros/s/synthetic-endpoint/exec',key='k'.repeat(24),id='req-b-'+'1'.repeat(32),caseId='case-b-'+'2'.repeat(32),token='3'.repeat(64),sid='s'.repeat(30),fid='f'.repeat(30);
 const attempt=Object.freeze({requestId:id,callbackToken:token,payload:JSON.stringify({request_id:id,case_id:caseId,analysis_route:'B',schema_version:'b-request-1.0',report_version:'b-report-1.0'})});
 const job={kind:'create',...T.target(attempt)};
-const success={success:true,analysis_route:'B',schema_version:'b-request-1.0',report_version:'b-report-1.0',app_version:'3.9.0',request_id:id,case_id:caseId,spreadsheet_id:sid,spreadsheet_name:'架空帳票',spreadsheet_url:'https://docs.google.com/spreadsheets/d/'+sid+'/edit',folder_id:fid,folder_url:'https://drive.google.com/drive/folders/'+fid};
-const authOk={success:true,authenticated:true,web_app_enabled:true,app_version:'3.9.0'};
+const success={success:true,analysis_route:'B',schema_version:'b-request-1.0',report_version:'b-report-1.0',app_version:'3.10.0',request_id:id,case_id:caseId,spreadsheet_id:sid,spreadsheet_name:'架空帳票',spreadsheet_url:'https://docs.google.com/spreadsheets/d/'+sid+'/edit',folder_id:fid,folder_url:'https://drive.google.com/drive/folders/'+fid};
+const authOk={success:true,authenticated:true,web_app_enabled:true,app_version:'3.10.0'};
 let n=0;function check(name,f){try{f();n++;}catch(e){throw Error(name+': '+e.message);}}
 function env(enabled=true){
  let clock=0,seq=0,rng=0;

@@ -26,3 +26,30 @@ t('empty question',()=>assert.throws(()=>F.buildPrompt(tpl,fixture(),'  ','',tru
 t('template mismatch',()=>assert.throws(()=>F.instructionPrefix('bad')));
 t('UI DOM and no persistence',()=>{const h=fs.readFileSync('followup.html','utf8'),s=fs.readFileSync('followup-page.js','utf8');new vm.Script(s);const ids=Array.from(h.matchAll(/id="([^"]+)"/g),m=>m[1]);assert.equal(new Set(ids).size,ids.length);for(const m of s.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);assert.ok(!/localStorage\s*\.\s*(setItem|removeItem|clear)|sessionStorage|innerHTML|document\.write|eval\(/.test(s));assert.ok(h.includes('content="no-referrer"'));});
 console.log('FOLLOWUP_UI_TESTS: '+count+' PASS');
+
+
+async function lifecycle(){
+ const h=fs.readFileSync('followup.html','utf8'),code=fs.readFileSync('followup-page.js','utf8');
+ const events={},nodes={},forms=[],frames=[],timers=new Map();let nextTimer=0,copied='';
+ function element(id){return {id,value:'',checked:id==='allowWeb',disabled:false,hidden:false,textContent:'',dataset:{},events:{},addEventListener(n,f){this.events[n]=f},remove(){this.removed=true},appendChild(x){(this.children||(this.children=[])).push(x)},focus(){},select(){},click(){}};}
+ for(const m of h.matchAll(/id="([^"]+)"/g))nodes[m[1]]=element(m[1]);
+ const doc={getElementById:id=>nodes[id],body:{appendChild(x){if(x.tag==='iframe')frames.push(x);}},createElement(tag){const x=element(tag);x.tag=tag;if(tag==='iframe'){x.contentWindow={};x.contentWindow.parent=x.contentWindow;}if(tag==='form')x.submit=()=>forms.push(x);return x;}};
+ const win={Followup:F,localStorage:{getItem:k=>JSON.stringify({gasAccessKey:key}),setItem(){throw Error('storage write');}},addEventListener(n,f){events[n]=f}};win.top=win;
+ const location={origin,pathname:root+'followup.html',search:'',href:origin+root+'followup.html'};
+ const context=vm.createContext({window:win,document:doc,location,history:{replaceState(){}},fetch:async path=>({ok:true,text:async()=>path.includes('index.html')?a:tpl}),crypto:{getRandomValues:x=>x.fill(12)},navigator:{clipboard:{writeText:async text=>{copied=text}}},setTimeout:fn=>{const n=++nextTimer;timers.set(n,fn);return n},clearTimeout:n=>timers.delete(n),URL,Blob});
+ vm.runInContext(code,context);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(nodes.key.value,key);assert.equal(nodes.loadReport.disabled,true);
+ nodes.reportLink.value=link;nodes.reportLink.events.input();assert.equal(nodes.loadReport.disabled,false);nodes.loadReport.onclick();
+ assert.equal(forms.length,1);assert.equal(frames.length,1);assert.equal(nodes.cancelRead.disabled,false);
+ const fields=Object.fromEntries(forms[0].children.map(x=>[x.name,x.value]));assert.equal(fields.access_key,key);assert.equal(fields.mode,'followup_read');assert.equal(fields.payload,undefined);
+ const response={origin:'https://abc-script.googleusercontent.com',source:{parent:frames[0].contentWindow},data:{type:'JOB_APPEAL_FOLLOWUP_RESULT',nonce:fields.request_nonce,result:{success:true,data:fixture()}}};
+ events.message({...response,data:{...response.data,nonce:'wrong'}});assert.equal(nodes.reportSummary.hidden,true);
+ events.message(response);assert.equal(nodes.reportSummary.hidden,false);assert.equal(nodes.company.textContent,'合成企業');
+ nodes.question.value='相談';nodes.extra.value='別案件に持ち越さない情報';nodes.question.events.input();assert.equal(nodes.copyPrompt.disabled,false);
+ await nodes.copyPrompt.onclick();assert.ok(copied.includes('原文2')&&copied.includes('相談')&&!copied.includes(key)&&!copied.includes(token));
+ nodes.reportLink.value=link.replace(id,'j'.repeat(30));nodes.reportLink.events.input();assert.equal(nodes.question.value,'');assert.equal(nodes.extra.value,'');assert.equal(nodes.preview.value,'');assert.equal(nodes.copyPrompt.disabled,true);assert.equal(nodes.reportSummary.hidden,true);
+ events.message(response);assert.equal(nodes.reportSummary.hidden,true);
+ nodes.loadReport.onclick();assert.equal(forms.length,2);const fn=Array.from(timers.values())[0];fn();assert.equal(nodes.reportSummary.hidden,true);assert.match(nodes.readStatus.textContent,/タイムアウト/);assert.equal(nodes.loadReport.disabled,false);
+ console.log('FOLLOWUP_UI_LIFECYCLE: PASS');
+}
+lifecycle().catch(e=>{console.error(e);process.exitCode=1;});

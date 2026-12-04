@@ -277,3 +277,9 @@
 - B専用の新規Sheetsを既存月フォルダへ格納、【B】命名、5〜6タブ、全値を文字列RichText、許可URLのみ明示リンク、出力後の値・式・リンク・タブ順照合、失敗時に新規ファイルのみ廃棄試行。Jは2万UTF-16単位以下の連続チャンク。他の45000字超セルは停止。再分析/Fのリンクは接続前案内のみ。実共有範囲・行高・文字列/リンク挙動は実機で確認。
 - no-GAS CI run 47300792991 success（新B合成36件と既存全ステップ）。公開Bアプリから組立てた合成要求IDで、既存販売系実回答をサーバ候補へ投入（元case_idのみ試験ID、J存在フラグ、企業/求人/勤務地は回答の値を使用した構造試験）。S12/事実26/B2/H6/T3/P5/Q5/商談6、184参照、URL補正12、参考3、6タブ行計画。実GAS/Sheets/Drive/Propertiesは操作なし。実案件非登録。
 - 5Cの通信契約：既存response_mode=jsonに加えhtmlを指定すると専用固定originへのJOB_APPEAL_B_RESULT（nonce=callback_token、result）を返す。早期認証/検証エラーは直接応答で、結果ポーリング用Propertyを作らない。結果照会は既存mode=result、req-b ID/token。受信時にorigin/iframe祖先/nonce/route/request/caseの必要な照合。進行中・通信不明は同一attempt維持、既存結果確認を優先、失敗時の新規生成は自動で行わない。GAS応答を受け取れない旧Version20に対し作成成功と表示しない。次はB画面に接続・認証・結果取得と再試行を実装（実稼働化は別途承認付き同期・デプロイ後）。A/F導線・B→Fは後工程。現行公開b.htmlの作成ボタンは無効のまま。本番v3.7.2/Version20不変。
+
+## 2026-12-04：B第5工程C・接続・作成結果候補
+- b-transport.js追加、b.html/b-page.jsへ接続欄・作成/同一要求結果確認/明示再送/待機終了・成果物リンクを組込。リリースゲートENABLED=false固定（URL/保存値で有効化不可）、現時点ではGAS接続もキー読取も行わない。有効化は承認付き対応GAS導入・隔離確認の工程で行う。A/index・F・固定v0.2・b-app.js/応答検証器・Private GAS不変。
+- 有効化後は同一origin index.htmlから既存接続先をFの既存純粋helperで抽出、A保存キーは読取のみ（手入力可）、現行auth POST/JSONPを再利用しGAS app_version=3.9.0・authenticated/web_app_enabledを確認。将来GAS版を進める際は対応版リスト更新が必要。接続キーはフォームPOSTのみ、URL/追加ストレージに保持しない。B生成はb_create/b_payload・response_mode=html、固定origin/iframe祖先/nonce/route/ID/case/版の照合、既存mode=resultによるJSONPで結果補完。成功URLはDocs/Drive正規host/path/ID照合。早期拒否は固定分類、通信不明/処理中/not_found/deniedを成功・未作成とは扱わない。追加の認証台帳なし。
+- 同一attempt（固定payload/ID/token）をページ内で保持、生成後の入力・回答編集/二重クリックを防止。結果不明は結果確認を優先、手動確認後に同一attempt再送のみ許容、再送直後の古い失敗pollは進行中を観測するまで採用しない。自動再送/新ID発行なし。待機終了はサーバ取消ではない。ページ更新/新規案件で確認情報が消えるため警告、永続化は追加しない。認証45秒/結果待機420秒/手動照会45秒の候補値、実機で調整。完了後は新規案件で次へ。
+- tests/b-transport.test.cjs 23ケース、既存b-app/b-response回帰を無GAS CIで実施。模擬DOM・時計・フォーム・JSONP・メッセージの試験で実通信ではない。実機通信/iframe sandbox/結果時間/アクセス設定は未検証。B→F/再分析・A/B/F導線・隔離実機・承認付き同期/デプロイが残る。現行本番Version20に変更なし。

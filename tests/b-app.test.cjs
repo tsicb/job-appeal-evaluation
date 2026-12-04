@@ -32,6 +32,6 @@ check('wrong case',()=>assert.throws(()=>A.buildRequest(s,JSON.stringify({...dat
 check('truncated',()=>assert.throws(()=>A.buildRequest(s,raw.slice(0,-2),true,now,fakeCrypto,V)));
 check('company confirmation',()=>{const diff=JSON.stringify({...data,case:{...data.case,company:'別表記'}});assert.throws(()=>A.buildRequest(s,diff,false,now,fakeCrypto,V));assert.equal(JSON.parse(A.buildRequest(s,diff,true,now,fakeCrypto,V).payload).company_identity_confirmed,true);});
 check('DOM IDs unique and all inputs',()=>{const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length);for(const id of A.keys)assert(ids.includes(id));for(const m of page.matchAll(/\$\('([^']+)'\)/g))assert(ids.includes(m[1]),m[1]);});
-check('no GAS and no persistence',()=>{assert(!/localStorage|sessionStorage|\.submit\(|innerHTML|postMessage/.test(page));assert(/id="create" type="button" disabled/.test(html));});
+check('release gate and no persistence writes',()=>{assert.equal(require('../b-transport.js').ENABLED,false);assert(!/setItem\(|sessionStorage|\.submit\(|innerHTML/.test(page));assert(/id="create" type="button" disabled/.test(html));});
 check('safe script order',()=>assert(html.indexOf('src="b-response.js"')<html.indexOf('src="b-app.js"')&&html.indexOf('src="b-app.js"')<html.indexOf('src="b-page.js"')));
 console.log('B application tests: '+n+' PASS');

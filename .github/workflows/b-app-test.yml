@@ -7,6 +7,9 @@ on:
       - 'b-page.css'
       - 'b-app.js'
       - 'b-page.js'
+      - 'b-transport.js'
+      - 'followup.js'
+      - 'tests/b-transport.test.cjs'
       - 'b-response.js'
       - 'lab/one-pass-json-strength-v0.2.md'
       - 'tests/b-app.test.cjs'
@@ -25,6 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check b-app.js && node --check b-page.js && node --check b-response.js
+      - run: node --check b-app.js && node --check b-page.js && node --check b-response.js && node --check b-transport.js
       - run: node tests/b-response.test.cjs
       - run: node tests/b-app.test.cjs
+      - run: node tests/b-transport.test.cjs

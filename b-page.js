@@ -1,15 +1,71 @@
-/* B candidate page. No network except pinned prompt fetch. No storage or GAS writes. */
+/* B candidate page. GAS transport is gated until approved deployment. */
 (function(){
 'use strict';
 const A=globalThis.BApp,V=globalThis.BResponse,$=id=>document.getElementById(id);
 const inputFields=$('inputFields'),raw=$('raw'),prepare=$('prepare'),edit=$('edit'),copy=$('copy'),validate=$('validate');
 let snapshot=null,validated=null,validationRaw='',busy=false,epoch=0;
+const T=globalThis.BTransport,F=globalThis.Followup;
+let client=null,authKey='',operation='',attempt=null,outcome='',checkedSinceSend=false;
+const enabled=T.ENABLED&&window.top===window&&location.origin===A.ORIGIN;
 function status(id,message,kind=''){const el=$(id);el.textContent=message;el.className='status'+(kind?' '+kind:'');}
 function values(){const out={};for(const k of A.keys)out[k]=$(k).value;out.proposal_count=$('proposal_count').value;out.proposal_length=$('proposal_length').value;out.no_official_website=$('no_official_website').checked;return out;}
 function syncOfficial(){ $('target_company_url').disabled=!!snapshot||$('no_official_website').checked; }
 function clearValidation(){validated=null;validationRaw='';$('result').hidden=true;$('caseConfirm').checked=false;$('caseConfirmRow').hidden=true;$('counts').replaceChildren();$('issues').replaceChildren();$('summaryText').textContent='';status('validationStatus','');status('readyStatus','');}
-function sync(){inputFields.disabled=!!snapshot||busy;prepare.disabled=!!snapshot||busy;edit.disabled=!snapshot||busy;copy.disabled=!snapshot||busy;validate.disabled=!snapshot||!raw.value.trim()||busy;syncOfficial();$('create').disabled=true;}
-function ready(){const ok=validated&&validationRaw===raw.value&&validated.ok&&(validated.canGenerate||validated.requiresCaseConfirmation&&$('caseConfirm').checked);status('readyStatus',ok?'帳票化用データの検証が完了しました。GAS接続待ちです。':'',ok?'ok':'');}
+function validatedReady(){return !!(snapshot&&validated&&validationRaw===raw.value&&validated.ok&&(validated.canGenerate||validated.requiresCaseConfirmation&&$('caseConfirm').checked));}
+function authenticated(){return !!(client&&authKey&&authKey===$('gasKey').value.trim());}
+function sync(){
+ const transmitting=!!operation,locked=!!attempt;
+ inputFields.disabled=!!snapshot||busy||transmitting;prepare.disabled=!!snapshot||busy||transmitting;edit.disabled=!snapshot||busy||transmitting||locked;copy.disabled=!snapshot||busy||transmitting;
+ raw.disabled=locked||transmitting;$('caseConfirm').disabled=locked||transmitting;validate.disabled=!snapshot||!raw.value.trim()||busy||transmitting||locked;$('reset').disabled=transmitting||busy;syncOfficial();
+ $('gasKey').disabled=!enabled||!client||transmitting;$('authenticate').disabled=!enabled||!client||transmitting||$('gasKey').value.trim().length<24;
+ $('create').disabled=!enabled||!authenticated()||!validatedReady()||locked||transmitting||busy;
+ $('checkResult').hidden=!attempt||outcome==='success';$('checkResult').disabled=!enabled||!client||!attempt||transmitting||outcome==='success';
+ $('retryCreate').hidden=!attempt||!['uncertain','rejected'].includes(outcome);$('retryCreate').disabled=!enabled||!authenticated()||!attempt||transmitting||!(outcome==='rejected'||outcome==='uncertain'&&checkedSinceSend);
+ $('cancelWait').hidden=!transmitting;$('cancelWait').disabled=!transmitting;
+ $('attemptNote').hidden=!attempt||outcome==='success';
+}
+function ready(){const ok=validatedReady();status('readyStatus',ok?enabled?(authenticated()?'帳票化用データの検証と接続確認が完了しました。':'帳票化用データの検証が完了しました。接続を確認してください。'):'帳票化用データの検証が完了しました。GAS接続は未稼働です。':'',ok?'ok':'');}
+function clearAttempt(){attempt=null;outcome='';checkedSinceSend=false;$('created').hidden=true;$('createdName').textContent='';for(const id of ['sheetLink','folderLink']){$(id).removeAttribute('href');$(id).hidden=true;}status('createStatus','');}
+function transportUpdate(s){
+ if(s.kind==='waiting'){status(operation==='auth'?'authStatus':'createStatus',s.message);sync();return;}
+ const op=operation;operation='';
+ if(op==='auth'){
+  authKey=s.kind==='authenticated'?$('gasKey').value.trim():'';
+  status('authStatus',s.message,authKey?'ok':'error');
+ }else{
+  outcome=s.kind;
+  if(op==='lookup'&&s.kind==='uncertain')checkedSinceSend=true;
+  if(s.kind==='success'){
+   $('createdName').textContent=s.name;$('created').hidden=false;
+   $('sheetLink').href=s.sheet;$('sheetLink').hidden=false;
+   if(s.folder){$('folderLink').href=s.folder;$('folderLink').hidden=false;}
+  }
+  if(s.kind==='rejected'){authKey='';status('authStatus','再送前に接続を確認してください。');}
+  status('createStatus',s.message+(s.code?'（'+s.code+'）':''),s.kind==='success'?'ok':'error');
+ }
+ ready();sync();
+}
+function authenticate(){
+ if(!enabled||!client||operation)return;authKey='';operation='auth';sync();
+ try{client.authenticate($('gasKey').value);}catch(e){operation='';status('authStatus',e.message,'error');ready();sync();}
+}
+function send(retry){
+ if(!enabled||!authenticated()||operation||busy)return;
+ if(retry){
+  if(!attempt||!(outcome==='rejected'||outcome==='uncertain'&&checkedSinceSend))return;
+  if(!confirm('同じ要求IDで再送します。作成済みファイルや進行中の処理がないことを確認しましたか？ 古い結果が失われている場合などは二重作成の可能性があります。'))return;
+ }else{
+  if(attempt||!validatedReady())return;
+  try{attempt=A.buildRequest(snapshot,raw.value,$('caseConfirm').checked,new Date(),crypto,V);}catch(e){status('createStatus',e.message,'error');return;}
+ }
+ checkedSinceSend=false;operation='create';outcome='waiting';sync();
+ try{client.send(attempt,$('gasKey').value,retry);}catch(e){operation='';outcome='uncertain';status('createStatus','送信を確認できませんでした。同じ要求の結果を確認してください。','error');sync();}
+}
+function lookup(){
+ if(!enabled||!client||operation||!attempt||outcome==='success')return;
+ operation='lookup';sync();
+ try{client.lookup(attempt);}catch{operation='';outcome='uncertain';status('createStatus','結果確認を開始できませんでした。','error');sync();}
+}
 async function copyPrompt(){
  if(!snapshot)return;
  const current=snapshot,attempt=epoch;
@@ -30,7 +86,7 @@ async function preparePrompt(){
  finally{if(attempt===epoch){busy=false;sync();}}
 }
 function unlock(resetAll){
- epoch++;busy=false;snapshot=null;$('prompt').value='';$('snapshotLabel').textContent='';$('promptDetails').open=false;clearValidation();
+ epoch++;busy=false;clearAttempt();snapshot=null;$('prompt').value='';$('snapshotLabel').textContent='';$('promptDetails').open=false;clearValidation();
  if(resetAll){for(const k of A.keys)$(k).value='';$('no_official_website').checked=false;$('benchmark_mode').value=A.modes[0];$('web_research_mode').value=A.webModes[1];$('research_date').value=A.jstDate(new Date());$('proposal_count').value='5';$('proposal_length').value='100';raw.value='';}
  status('inputStatus',resetAll?'新規案件に切り替えました。':'入力の確定を解除しました。再度プロンプトを準備してください。以前の回答は新しい案件IDには適合しません。');sync();
 }
@@ -49,8 +105,23 @@ function renderValidation(){
 }
 prepare.addEventListener('click',preparePrompt);copy.addEventListener('click',copyPrompt);
 edit.addEventListener('click',()=>{if(confirm('入力の確定を解除します。次回コピー時に新しい案件IDを発行します。よろしいですか？'))unlock(false);});
-$('reset').addEventListener('click',()=>{if(confirm('このBページの入力・回答を消去して新規案件にしますか？'))unlock(true);});
+$('reset').addEventListener('click',()=>{if(operation||busy)return;const warning=attempt&&outcome!=='success'?'作成結果が未確認です。新規案件にすると同じ要求の確認情報が失われます。保存先を確認済みですか？ ':'';
+ if(confirm(warning+'このBページの入力・回答を消去して新規案件にしますか？'))unlock(true);});
 $('no_official_website').addEventListener('change',()=>{if($('no_official_website').checked&&$('target_company_url').value.trim()){$('no_official_website').checked=false;status('inputStatus','公式URLを消してから指定してください。','error');}syncOfficial();});
-raw.addEventListener('input',()=>{clearValidation();sync();});validate.addEventListener('click',renderValidation);$('caseConfirm').addEventListener('change',ready);
-$('research_date').value=A.jstDate(new Date());sync();
+raw.addEventListener('input',()=>{clearValidation();sync();});validate.addEventListener('click',renderValidation);$('caseConfirm').addEventListener('change',()=>{ready();sync();});
+$('gasKey').addEventListener('input',()=>{authKey='';status('authStatus','接続キーの変更後は再度接続確認してください。');ready();sync();});
+$('authenticate').addEventListener('click',authenticate);$('create').addEventListener('click',()=>send(false));$('checkResult').addEventListener('click',lookup);$('retryCreate').addEventListener('click',()=>send(true));$('cancelWait').addEventListener('click',()=>{if(client)client.cancel();});
+window.addEventListener('beforeunload',e=>{if(attempt&&outcome!=='success'){e.preventDefault();e.returnValue='';}});
+window.addEventListener('pagehide',()=>{if(client)client.close();client=null;authKey='';operation='';$('gasKey').value='';sync();});
+window.addEventListener('pageshow',e=>{if(e.persisted){if(attempt&&outcome!=='success')outcome='uncertain';boot();}});
+function boot(){
+ if(!enabled)return;
+ $('releaseNotice').textContent='B専用分析。入力・回答・作成要求はページ内のみで保持します。接続確認後にSheets作成を行ってください。';
+ fetch('./index.html',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'}).then(async res=>{if(!res.ok)throw Error('endpoint');
+  client=T.createClient({window,document,crypto,endpoint:F.endpointFromA(await res.text()),F,A,enabled,notify:transportUpdate});
+  if(!$('gasKey').value){try{$('gasKey').value=F.storedKey(window.localStorage);}catch{}}
+  status('authStatus','社内接続を確認してください。');sync();
+ }).catch(()=>{status('authStatus','通常分析Aの接続先を確認できません。','error');sync();});
+}
+$('research_date').value=A.jstDate(new Date());sync();boot();
 })();

@@ -1,0 +1,23 @@
+name: B response validation (no GAS access)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'b-response.js'
+      - 'tests/b-response.test.cjs'
+      - '.github/workflows/b-response-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check b-response.js
+      - run: node tests/b-response.test.cjs

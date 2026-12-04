@@ -5,7 +5,7 @@ const A=globalThis.BApp,V=globalThis.BResponse,$=id=>document.getElementById(id)
 const inputFields=$('inputFields'),raw=$('raw'),prepare=$('prepare'),edit=$('edit'),copy=$('copy'),validate=$('validate');
 let snapshot=null,validated=null,validationRaw='',busy=false,epoch=0;
 const T=globalThis.BTransport,F=globalThis.Followup;
-let client=null,authKey='',operation='',attempt=null,outcome='',checkedSinceSend=false;
+let client=null,authKey='',operation='',attempt=null,outcome='',checkedSinceSend=false,bootEpoch=0;
 const enabled=T.ENABLED&&window.top===window&&location.origin===A.ORIGIN;
 function status(id,message,kind=''){const el=$(id);el.textContent=message;el.className='status'+(kind?' '+kind:'');}
 function values(){const out={};for(const k of A.keys)out[k]=$(k).value;out.proposal_count=$('proposal_count').value;out.proposal_length=$('proposal_length').value;out.no_official_website=$('no_official_website').checked;return out;}
@@ -34,7 +34,7 @@ function transportUpdate(s){
   status('authStatus',s.message,authKey?'ok':'error');
  }else{
   outcome=s.kind;
-  if(op==='lookup'&&s.kind==='uncertain')checkedSinceSend=true;
+  if(op==='lookup')checkedSinceSend=s.kind==='uncertain'&&s.checkedResult===true;
   if(s.kind==='success'){
    $('createdName').textContent=s.name;$('created').hidden=false;
    $('sheetLink').href=s.sheet;$('sheetLink').hidden=false;
@@ -63,7 +63,7 @@ function send(retry){
 }
 function lookup(){
  if(!enabled||!client||operation||!attempt||outcome==='success')return;
- operation='lookup';sync();
+ checkedSinceSend=false;operation='lookup';sync();
  try{client.lookup(attempt);}catch{operation='';outcome='uncertain';status('createStatus','結果確認を開始できませんでした。','error');sync();}
 }
 async function copyPrompt(){
@@ -112,16 +112,18 @@ raw.addEventListener('input',()=>{clearValidation();sync();});validate.addEventL
 $('gasKey').addEventListener('input',()=>{authKey='';status('authStatus','接続キーの変更後は再度接続確認してください。');ready();sync();});
 $('authenticate').addEventListener('click',authenticate);$('create').addEventListener('click',()=>send(false));$('checkResult').addEventListener('click',lookup);$('retryCreate').addEventListener('click',()=>send(true));$('cancelWait').addEventListener('click',()=>{if(client)client.cancel();});
 window.addEventListener('beforeunload',e=>{if(attempt&&outcome!=='success'){e.preventDefault();e.returnValue='';}});
-window.addEventListener('pagehide',()=>{if(client)client.close();client=null;authKey='';operation='';$('gasKey').value='';sync();});
-window.addEventListener('pageshow',e=>{if(e.persisted){if(attempt&&outcome!=='success')outcome='uncertain';boot();}});
+window.addEventListener('pagehide',()=>{bootEpoch++;if(client)client.close();client=null;authKey='';operation='';$('gasKey').value='';sync();});
+window.addEventListener('pageshow',e=>{if(e.persisted){if(attempt&&outcome!=='success'){outcome='uncertain';checkedSinceSend=false;status('createStatus','同じ要求の結果を再度確認してください。');}boot();}});
 function boot(){
  if(!enabled)return;
+ const bootId=++bootEpoch;
  $('releaseNotice').textContent='B専用分析。入力・回答・作成要求はページ内のみで保持します。接続確認後にSheets作成を行ってください。';
  fetch('./index.html',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'}).then(async res=>{if(!res.ok)throw Error('endpoint');
-  client=T.createClient({window,document,crypto,endpoint:F.endpointFromA(await res.text()),F,A,enabled,notify:transportUpdate});
+  const endpoint=F.endpointFromA(await res.text());if(bootId!==bootEpoch)return;
+  client=T.createClient({window,document,crypto,endpoint,F,A,enabled,notify:transportUpdate});
   if(!$('gasKey').value){try{$('gasKey').value=F.storedKey(window.localStorage);}catch{}}
   status('authStatus','社内接続を確認してください。');sync();
- }).catch(()=>{status('authStatus','通常分析Aの接続先を確認できません。','error');sync();});
+ }).catch(()=>{if(bootId!==bootEpoch)return;status('authStatus','通常分析Aの接続先を確認できません。','error');sync();});
 }
 $('research_date').value=A.jstDate(new Date());sync();boot();
 })();

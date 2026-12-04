@@ -88,7 +88,7 @@ function createClient({window:w,document:doc,crypto,endpoint,F,A,enabled=ENABLED
  }
  function poll(j){
   if(active!==j)return;
-  if(now()>=j.deadline){finish(j,{kind:j.kind==='auth'?'auth_timeout':'uncertain',message:j.kind==='auth'?'接続確認の応答がありません。':'結果未確定です。再送する前に同じ要求の結果を確認してください。'});return;}
+  if(now()>=j.deadline){finish(j,{kind:j.kind==='auth'?'auth_timeout':'uncertain',message:j.kind==='auth'?'接続確認の応答がありません。':j.kind==='lookup'&&j.sawPending?'作成処理中の応答がありました。再送せず、時間をおいて再度結果を確認してください。':'結果未確定です。再送する前に同じ要求の結果を確認してください。',checkedResult:j.kind==='lookup'&&!j.sawPending});return;}
   const cb='jae_b_'+randomHex(crypto,16),s=doc.createElement('script');j.cb=cb;j.script=s;
   let done=false;
   function receive(payload){
@@ -96,7 +96,7 @@ function createClient({window:w,document:doc,crypto,endpoint,F,A,enabled=ENABLED
    const r=readPoll(payload,j);
    if(r&&r.kind==='pending'){j.sawPending=true;notify({kind:'waiting',message:j.kind==='auth'?'接続を確認しています。':'作成処理中です。結果を確認しています。'});}
    else if(r&&(!j.retry||j.sawPending||r.kind==='success'||j.kind==='auth')){
-    finish(j,r);return;
+    finish(j,j.kind==='lookup'?{...r,checkedResult:true}:r);return;
    }
    schedule(j);
   }
@@ -120,7 +120,7 @@ function createClient({window:w,document:doc,crypto,endpoint,F,A,enabled=ENABLED
   }
   schedule(j,1200);
  }
- const message=e=>{const j=active,r=acceptMessage(e,j,F);if(!r)return;if(r.kind==='pending'){notify({kind:'waiting',message:r.message});return;}finish(j,r);};
+ const message=e=>{const j=active,r=acceptMessage(e,j,F);if(!r)return;if(r.kind==='pending'){j.sawPending=true;notify({kind:'waiting',message:r.message});return;}finish(j,r);};
  w.addEventListener('message',message);
  return {
   authenticate(key){const f=authFields(key,crypto);start('auth',{id:f.auth_id,token:f.callback_token},f);},

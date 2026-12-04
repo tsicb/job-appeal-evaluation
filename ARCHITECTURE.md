@@ -201,3 +201,5 @@ GAS request2.0のinput.execution_metadataは送信時のApp・搭載プロンプ
 - 有効化後は同一origin index.htmlから既存接続先をFの既存純粋helperで抽出、A保存キーは読取のみ（手入力可）、現行auth POST/JSONPを再利用しGAS app_version=3.9.0・authenticated/web_app_enabledを確認。将来GAS版を進める際は対応版リスト更新が必要。接続キーはフォームPOSTのみ、URL/追加ストレージに保持しない。B生成はb_create/b_payload・response_mode=html、固定origin/iframe祖先/nonce/route/ID/case/版の照合、既存mode=resultによるJSONPで結果補完。成功URLはDocs/Drive正規host/path/ID照合。早期拒否は固定分類、通信不明/処理中/not_found/deniedを成功・未作成とは扱わない。追加の認証台帳なし。
 - 同一attempt（固定payload/ID/token）をページ内で保持、生成後の入力・回答編集/二重クリックを防止。結果不明は結果確認を優先、手動確認後に同一attempt再送のみ許容、再送直後の古い失敗pollは進行中を観測するまで採用しない。自動再送/新ID発行なし。待機終了はサーバ取消ではない。ページ更新/新規案件で確認情報が消えるため警告、永続化は追加しない。認証45秒/結果待機420秒/手動照会45秒の候補値、実機で調整。完了後は新規案件で次へ。
 - tests/b-transport.test.cjs 23ケース、既存b-app/b-response回帰を無GAS CIで実施。模擬DOM・時計・フォーム・JSONP・メッセージの試験で実通信ではない。実機通信/iframe sandbox/結果時間/アクセス設定は未検証。B→F/再分析・A/B/F導線・隔離実機・承認付き同期/デプロイが残る。現行本番Version20に変更なし。
+
+- 5C追加確認：初回CI 47302506073 success（通信23件）。結果照会の中止/処理中観測は再送許可の照会完了と扱わず、完了失敗または処理中観測のない照会タイムアウトのみ手動確認付き再送判断へ（いずれも未作成を保証しない）。再表示時の旧接続準備応答も無効化。通信合成4件追加、計27件。リリースゲートfalse・Private GAS不変。最終CIは再確認する。

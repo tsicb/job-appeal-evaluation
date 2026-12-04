@@ -1,0 +1,488 @@
+{
+  "report_version": "b-report-1.0",
+  "analysis_route": "B",
+  "response_schema": "b-json-0.1",
+  "variant": "strength",
+  "prompt_version": "0.2",
+  "columns": {
+    "id": "A",
+    "label": "B",
+    "value": "C"
+  },
+  "tabs": [
+    {
+      "name": "評価サマリー",
+      "audience": "shared",
+      "sections": [
+        {
+          "key": "summary",
+          "mode": "summary"
+        }
+      ]
+    },
+    {
+      "name": "貴社の採用競争力・強み分析",
+      "audience": "shared",
+      "sections": [
+        {
+          "key": "strengths",
+          "mode": "blocks",
+          "fields": [
+            {
+              "key": "theme",
+              "label": "分析テーマ",
+              "type": "text"
+            },
+            {
+              "key": "kind",
+              "label": "分析区分",
+              "type": "text"
+            },
+            {
+              "key": "finding",
+              "label": "確認事実・発見",
+              "type": "text"
+            },
+            {
+              "key": "refs",
+              "label": "自社の直接根拠",
+              "type": "refs"
+            },
+            {
+              "key": "value",
+              "label": "求職者にとっての価値",
+              "type": "text"
+            },
+            {
+              "key": "comparison.status",
+              "label": "比較方式",
+              "type": "text"
+            },
+            {
+              "key": "comparison.position",
+              "label": "市場内の位置づけ",
+              "type": "text"
+            },
+            {
+              "key": "comparison.benchmarks",
+              "label": "比較対象",
+              "type": "refs"
+            },
+            {
+              "key": "comparison.reason",
+              "label": "比較の理由・条件差",
+              "type": "text"
+            },
+            {
+              "key": "comparison.refs",
+              "label": "比較側の根拠",
+              "type": "refs"
+            },
+            {
+              "key": "use",
+              "label": "採用への活用",
+              "type": "text"
+            },
+            {
+              "key": "limit",
+              "label": "適用範囲・留保",
+              "type": "text"
+            },
+            {
+              "key": "questions",
+              "label": "関連確認質問",
+              "type": "refs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "採用戦略・ターゲット分析",
+      "audience": "shared",
+      "sections": [
+        {
+          "key": "targets",
+          "mode": "blocks",
+          "fields": [
+            {
+              "key": "profile",
+              "label": "ターゲット像",
+              "type": "text"
+            },
+            {
+              "key": "motivation",
+              "label": "転職動機",
+              "type": "text"
+            },
+            {
+              "key": "eligibility",
+              "label": "応募資格との適合",
+              "type": "text"
+            },
+            {
+              "key": "alternatives",
+              "label": "代替選択肢",
+              "type": "text"
+            },
+            {
+              "key": "choose",
+              "label": "選ぶ理由",
+              "type": "text"
+            },
+            {
+              "key": "barriers",
+              "label": "選ばない理由・障壁",
+              "type": "text"
+            },
+            {
+              "key": "combination",
+              "label": "強みの組み合わせ",
+              "type": "text"
+            },
+            {
+              "key": "message",
+              "label": "訴求メッセージ案",
+              "type": "text"
+            },
+            {
+              "key": "conditions",
+              "label": "成立前提・確認事項",
+              "type": "text"
+            },
+            {
+              "key": "strengths",
+              "label": "関連強み",
+              "type": "refs"
+            },
+            {
+              "key": "benchmarks",
+              "label": "比較対象",
+              "type": "refs"
+            },
+            {
+              "key": "refs",
+              "label": "根拠",
+              "type": "refs"
+            },
+            {
+              "key": "questions",
+              "label": "関連確認質問",
+              "type": "refs"
+            }
+          ]
+        },
+        {
+          "key": "proposals",
+          "mode": "blocks",
+          "fields": [
+            {
+              "key": "rank",
+              "label": "優先順位",
+              "type": "integer"
+            },
+            {
+              "key": "type",
+              "label": "施策区分",
+              "type": "text"
+            },
+            {
+              "key": "title",
+              "label": "提案テーマ",
+              "type": "text"
+            },
+            {
+              "key": "action",
+              "label": "具体策",
+              "type": "text"
+            },
+            {
+              "key": "draft",
+              "label": "広告文案（必要時）",
+              "type": "text"
+            },
+            {
+              "key": "reason_effect",
+              "label": "理由・期待効果（仮説）",
+              "type": "text"
+            },
+            {
+              "key": "refs",
+              "label": "根拠",
+              "type": "refs"
+            },
+            {
+              "key": "strengths",
+              "label": "関連強み",
+              "type": "refs"
+            },
+            {
+              "key": "targets",
+              "label": "関連ターゲット",
+              "type": "refs"
+            },
+            {
+              "key": "questions",
+              "label": "関連確認質問",
+              "type": "refs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "【社内用】商談準備メモ",
+      "audience": "internal",
+      "sections": [
+        {
+          "key": "proposal_sales",
+          "mode": "blocks",
+          "fields": [
+            {
+              "key": "sales_bridge",
+              "label": "提案につなぐ営業トーク",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "key": "questions",
+          "mode": "blocks",
+          "fields": [
+            {
+              "key": "question",
+              "label": "確認質問",
+              "type": "text"
+            },
+            {
+              "key": "reason",
+              "label": "質問の意図",
+              "type": "text"
+            },
+            {
+              "key": "if_positive",
+              "label": "肯定の場合の提案",
+              "type": "text"
+            },
+            {
+              "key": "if_other",
+              "label": "それ以外の場合の提案",
+              "type": "text"
+            },
+            {
+              "key": "related",
+              "label": "関連する発見・戦略・提案",
+              "type": "refs"
+            }
+          ]
+        },
+        {
+          "key": "sales_story",
+          "mode": "ordered_text"
+        }
+      ]
+    },
+    {
+      "name": "【社内用】実行条件・参照ソース",
+      "audience": "internal",
+      "sections": [
+        {
+          "key": "meta",
+          "mode": "metadata"
+        },
+        {
+          "key": "input",
+          "mode": "input"
+        },
+        {
+          "key": "original",
+          "mode": "chunks"
+        },
+        {
+          "key": "case",
+          "mode": "object",
+          "fields": [
+            {
+              "key": "company",
+              "label": "AI回答の企業名",
+              "type": "text"
+            },
+            {
+              "key": "job",
+              "label": "AI回答の求人名",
+              "type": "text"
+            },
+            {
+              "key": "location",
+              "label": "AI回答の勤務地",
+              "type": "text"
+            },
+            {
+              "key": "employment",
+              "label": "AI回答の雇用形態",
+              "type": "text"
+            },
+            {
+              "key": "employment_basis",
+              "label": "雇用形態根拠・表記差",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "key": "research",
+          "mode": "object",
+          "fields": [
+            {
+              "key": "company_status",
+              "label": "企業調査の成立",
+              "type": "text"
+            },
+            {
+              "key": "comparison_status",
+              "label": "外部比較の成立",
+              "type": "text"
+            },
+            {
+              "key": "benchmark_mode",
+              "label": "実際の比較方式（回答記載）",
+              "type": "text"
+            },
+            {
+              "key": "checked_date",
+              "label": "調査日（回答記載）",
+              "type": "text"
+            },
+            {
+              "key": "limitations",
+              "label": "調査制約・未確認事項",
+              "type": "text_list"
+            }
+          ]
+        },
+        {
+          "key": "benchmarks",
+          "mode": "blocks",
+          "fields": [
+            {
+              "key": "company",
+              "label": "比較法人",
+              "type": "text"
+            },
+            {
+              "key": "job",
+              "label": "比較求人",
+              "type": "text"
+            },
+            {
+              "key": "location",
+              "label": "勤務地",
+              "type": "text"
+            },
+            {
+              "key": "employment",
+              "label": "雇用形態",
+              "type": "text"
+            },
+            {
+              "key": "selected_by",
+              "label": "指定者",
+              "type": "text"
+            },
+            {
+              "key": "reason",
+              "label": "選定理由",
+              "type": "text"
+            },
+            {
+              "key": "purpose",
+              "label": "比較目的",
+              "type": "text"
+            },
+            {
+              "key": "listing_status",
+              "label": "募集・取得状況",
+              "type": "text"
+            },
+            {
+              "key": "refs",
+              "label": "根拠",
+              "type": "refs"
+            },
+            {
+              "key": "limit",
+              "label": "比較上の留保",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "key": "sources",
+          "mode": "blocks",
+          "fields": [
+            {
+              "key": "entity",
+              "label": "対象法人・情報主体",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "label": "対象区分",
+              "type": "text"
+            },
+            {
+              "key": "title",
+              "label": "出典タイトル",
+              "type": "text"
+            },
+            {
+              "key": "url",
+              "label": "参照URL",
+              "type": "text"
+            },
+            {
+              "key": "checked_date",
+              "label": "確認日",
+              "type": "text"
+            },
+            {
+              "key": "published_date",
+              "label": "掲載・更新日",
+              "type": "text"
+            },
+            {
+              "key": "access",
+              "label": "確認範囲",
+              "type": "text"
+            },
+            {
+              "key": "facts",
+              "label": "確認事実",
+              "type": "text_list"
+            },
+            {
+              "key": "limit",
+              "label": "適用範囲・制約",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "【社内用】確認メモ",
+      "audience": "internal",
+      "optional": true,
+      "sections": [
+        {
+          "key": "warnings",
+          "mode": "issues"
+        },
+        {
+          "key": "normalized",
+          "mode": "issues"
+        }
+      ]
+    }
+  ]
+}

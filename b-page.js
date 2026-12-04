@@ -5,7 +5,7 @@ const A=globalThis.BApp,V=globalThis.BResponse,$=id=>document.getElementById(id)
 const inputFields=$('inputFields'),raw=$('raw'),prepare=$('prepare'),edit=$('edit'),copy=$('copy'),validate=$('validate');
 let snapshot=null,validated=null,validationRaw='',busy=false,epoch=0;
 const T=globalThis.BTransport,F=globalThis.Followup;
-let client=null,authKey='',operation='',attempt=null,outcome='',checkedSinceSend=false,bootEpoch=0;
+let client=null,authKey='',operation='',attempt=null,outcome='',checkedSinceSend=false,bootEpoch=0,resumeTarget=null;
 const enabled=T.ENABLED&&window.top===window&&location.origin===A.ORIGIN;
 function status(id,message,kind=''){const el=$(id);el.textContent=message;el.className='status'+(kind?' '+kind:'');}
 function values(){const out={};for(const k of A.keys)out[k]=$(k).value;out.proposal_count=$('proposal_count').value;out.proposal_length=$('proposal_length').value;out.no_official_website=$('no_official_website').checked;return out;}
@@ -15,7 +15,7 @@ function validatedReady(){return !!(snapshot&&validated&&validationRaw===raw.val
 function authenticated(){return !!(client&&authKey&&authKey===$('gasKey').value.trim());}
 function sync(){
  const transmitting=!!operation,locked=!!attempt;
- inputFields.disabled=!!snapshot||busy||transmitting;prepare.disabled=!!snapshot||busy||transmitting;edit.disabled=!snapshot||busy||transmitting||locked;copy.disabled=!snapshot||busy||transmitting;
+ inputFields.disabled=!!snapshot||busy||transmitting;prepare.disabled=!!snapshot||busy||transmitting||!!resumeTarget;edit.disabled=!snapshot||busy||transmitting||locked;copy.disabled=!snapshot||busy||transmitting;
  raw.disabled=locked||transmitting;$('caseConfirm').disabled=locked||transmitting;validate.disabled=!snapshot||!raw.value.trim()||busy||transmitting||locked;$('reset').disabled=transmitting||busy;syncOfficial();
  $('gasKey').disabled=!enabled||!client||transmitting;$('authenticate').disabled=!enabled||!client||transmitting||$('gasKey').value.trim().length<24;
  $('create').disabled=!enabled||!authenticated()||!validatedReady()||locked||transmitting||busy;
@@ -23,13 +23,18 @@ function sync(){
  $('retryCreate').hidden=!attempt||!['uncertain','rejected'].includes(outcome);$('retryCreate').disabled=!enabled||!authenticated()||!attempt||transmitting||!(outcome==='rejected'||outcome==='uncertain'&&checkedSinceSend);
  $('cancelWait').hidden=!transmitting;$('cancelWait').disabled=!transmitting;
  $('attemptNote').hidden=!attempt||outcome==='success';
+ $('resumePanel').hidden=!resumeTarget;$('resumeLoad').disabled=!enabled||!client||!resumeTarget||transmitting||busy||!!snapshot||!!attempt||$('gasKey').value.trim().length<24;$('resumeClear').disabled=transmitting||busy;
 }
 function ready(){const ok=validatedReady();status('readyStatus',ok?enabled?(authenticated()?'帳票化用データの検証と接続確認が完了しました。':'帳票化用データの検証が完了しました。接続を確認してください。'):'帳票化用データの検証が完了しました。GAS接続は未稼働です。':'',ok?'ok':'');}
 function clearAttempt(){attempt=null;outcome='';checkedSinceSend=false;$('created').hidden=true;$('createdName').textContent='';for(const id of ['sheetLink','folderLink']){$(id).removeAttribute('href');$(id).hidden=true;}status('createStatus','');}
 function transportUpdate(s){
- if(s.kind==='waiting'){status(operation==='auth'?'authStatus':'createStatus',s.message);sync();return;}
+ if(s.kind==='waiting'){status(operation==='resume'?'resumeStatus':operation==='auth'?'authStatus':'createStatus',s.message);sync();return;}
  const op=operation;operation='';
- if(op==='auth'){
+ if(op==='resume'){
+  if(s.kind==='resumed'){
+   const input=s.input;for(const k of A.keys)$(k).value=input[k];$('no_official_website').checked=input.no_official_website;$('proposal_count').value=String(input.proposal_count);$('proposal_length').value=String(input.proposal_length);raw.value='';clearValidation();resumeTarget=null;status('inputStatus','前回のB入力を復元しました。調査基準日（'+input.research_date+'）も前回値です。必要に応じて更新し、新しいプロンプトを作成してください。','ok');
+  }else status('resumeStatus',s.message,'error');
+ }else if(op==='auth'){
   authKey=s.kind==='authenticated'?$('gasKey').value.trim():'';
   status('authStatus',s.message,authKey?'ok':'error');
  }else{
@@ -66,6 +71,12 @@ function lookup(){
  checkedSinceSend=false;operation='lookup';sync();
  try{client.lookup(attempt);}catch{operation='';outcome='uncertain';status('createStatus','結果確認を開始できませんでした。','error');sync();}
 }
+function loadResume(){
+ if(!enabled||!client||!resumeTarget||operation||busy||snapshot||attempt)return;
+ if((values().target_company_name||values().job_title||values().job_text||raw.value)&&!confirm('現在のB画面の入力・回答を前回の帳票条件に置き換えますか？'))return;
+ operation='resume';sync();
+ try{client.resume(resumeTarget,$('gasKey').value);}catch(e){operation='';status('resumeStatus',e.message,'error');sync();}
+}
 async function copyPrompt(){
  if(!snapshot)return;
  const current=snapshot,attempt=epoch;
@@ -73,7 +84,7 @@ async function copyPrompt(){
  catch{if(snapshot!==current||epoch!==attempt)return;$('promptDetails').open=true;$('prompt').focus();$('prompt').select();status('inputStatus','自動コピーできませんでした。表示された全文を手動でコピーしてください。');}
 }
 async function preparePrompt(){
- if(snapshot||busy)return;
+ if(snapshot||busy||operation||resumeTarget)return;
  const attempt=++epoch, captured=values();busy=true;sync();
  status('inputStatus','固定プロンプトを読み込んでいます。');
  try{
@@ -87,7 +98,7 @@ async function preparePrompt(){
 }
 function unlock(resetAll){
  epoch++;busy=false;clearAttempt();snapshot=null;$('prompt').value='';$('snapshotLabel').textContent='';$('promptDetails').open=false;clearValidation();
- if(resetAll){for(const k of A.keys)$(k).value='';$('no_official_website').checked=false;$('benchmark_mode').value=A.modes[0];$('web_research_mode').value=A.webModes[1];$('research_date').value=A.jstDate(new Date());$('proposal_count').value='5';$('proposal_length').value='100';raw.value='';}
+ if(resetAll){resumeTarget=null;for(const k of A.keys)$(k).value='';$('no_official_website').checked=false;$('benchmark_mode').value=A.modes[0];$('web_research_mode').value=A.webModes[1];$('research_date').value=A.jstDate(new Date());$('proposal_count').value='5';$('proposal_length').value='100';raw.value='';}
  status('inputStatus',resetAll?'新規案件に切り替えました。':'入力の確定を解除しました。再度プロンプトを準備してください。以前の回答は新しい案件IDには適合しません。');sync();
 }
 function renderValidation(){
@@ -110,9 +121,10 @@ $('reset').addEventListener('click',()=>{if(operation||busy)return;const warning
 $('no_official_website').addEventListener('change',()=>{if($('no_official_website').checked&&$('target_company_url').value.trim()){$('no_official_website').checked=false;status('inputStatus','公式URLを消してから指定してください。','error');}syncOfficial();});
 raw.addEventListener('input',()=>{clearValidation();sync();});validate.addEventListener('click',renderValidation);$('caseConfirm').addEventListener('change',()=>{ready();sync();});
 $('gasKey').addEventListener('input',()=>{authKey='';status('authStatus','接続キーの変更後は再度接続確認してください。');ready();sync();});
+$('resumeLoad').addEventListener('click',loadResume);$('resumeClear').addEventListener('click',()=>{if(operation||busy)return;resumeTarget=null;status('inputStatus','新規入力に切り替えました。');sync();});
 $('authenticate').addEventListener('click',authenticate);$('create').addEventListener('click',()=>send(false));$('checkResult').addEventListener('click',lookup);$('retryCreate').addEventListener('click',()=>send(true));$('cancelWait').addEventListener('click',()=>{if(client)client.cancel();});
 window.addEventListener('beforeunload',e=>{if(attempt&&outcome!=='success'){e.preventDefault();e.returnValue='';}});
-window.addEventListener('pagehide',()=>{bootEpoch++;if(client)client.close();client=null;authKey='';operation='';$('gasKey').value='';sync();});
+window.addEventListener('pagehide',()=>{resumeTarget=null;bootEpoch++;if(client)client.close();client=null;authKey='';operation='';$('gasKey').value='';sync();});
 window.addEventListener('pageshow',e=>{if(e.persisted){if(attempt&&outcome!=='success'){outcome='uncertain';checkedSinceSend=false;status('createStatus','同じ要求の結果を再度確認してください。');}boot();}});
 function boot(){
  if(!enabled)return;
@@ -125,5 +137,13 @@ function boot(){
   status('authStatus','社内接続を確認してください。');sync();
  }).catch(()=>{if(bootId!==bootEpoch)return;status('authStatus','通常分析Aの接続先を確認できません。','error');sync();});
 }
-$('research_date').value=A.jstDate(new Date());sync();boot();
+$('research_date').value=A.jstDate(new Date());
+if(location.search&&window.top===window&&location.origin===A.ORIGIN){
+ const original=location.href;
+ try{history.replaceState(null,'',location.pathname);resumeTarget=F.parseLink(original);
+  $('connectionDetails').open=true;
+  status('resumeStatus',enabled?'前回のB帳票を指定しました。接続キーを確認して読み込んでください。':'B再分析の接続は現在未稼働です。');
+ }catch{resumeTarget=null;status('inputStatus','再分析リンクを確認できません。元帳票のBリンクから開いてください。','error');}
+}
+sync();boot();
 })();

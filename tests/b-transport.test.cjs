@@ -3,8 +3,8 @@ const assert=require('node:assert/strict'),T=require('../b-transport.js'),F=requ
 const endpoint='https://script.google.com/macros/s/synthetic-endpoint/exec',key='k'.repeat(24),id='req-b-'+'1'.repeat(32),caseId='case-b-'+'2'.repeat(32),token='3'.repeat(64),sid='s'.repeat(30),fid='f'.repeat(30);
 const attempt=Object.freeze({requestId:id,callbackToken:token,payload:JSON.stringify({request_id:id,case_id:caseId,analysis_route:'B',schema_version:'b-request-1.0',report_version:'b-report-1.0'})});
 const job={kind:'create',...T.target(attempt)};
-const success={success:true,analysis_route:'B',schema_version:'b-request-1.0',report_version:'b-report-1.0',app_version:'3.10.0',request_id:id,case_id:caseId,spreadsheet_id:sid,spreadsheet_name:'架空帳票',spreadsheet_url:'https://docs.google.com/spreadsheets/d/'+sid+'/edit',folder_id:fid,folder_url:'https://drive.google.com/drive/folders/'+fid};
-const authOk={success:true,authenticated:true,web_app_enabled:true,app_version:'3.10.0'};
+const success={success:true,analysis_route:'B',schema_version:'b-request-1.0',report_version:'b-report-1.0',app_version:'3.11.0',request_id:id,case_id:caseId,spreadsheet_id:sid,spreadsheet_name:'架空帳票',spreadsheet_url:'https://docs.google.com/spreadsheets/d/'+sid+'/edit',folder_id:fid,folder_url:'https://drive.google.com/drive/folders/'+fid};
+const authOk={success:true,authenticated:true,web_app_enabled:true,app_version:'3.11.0'};
 let n=0;function check(name,f){try{f();n++;}catch(e){throw Error(name+': '+e.message);}}
 function env(enabled=true){
  let clock=0,seq=0,rng=0;
@@ -45,4 +45,16 @@ check('cancelled lookup does not authorize retry',()=>{const e=env();e.c.lookup(
 check('lookup timeout with processing observation does not authorize retry',()=>{const e=env();e.c.lookup(attempt);e.tick(1200);e.poll({status:'pending',request_id:id});e.tick(60000);assert.equal(e.last().kind,'uncertain');assert.equal(e.last().checkedResult,false);assert.equal(e.forms.length,0);});
 check('finished failure lookup allows explicit recovery decision',()=>{const e=env();e.c.lookup(attempt);e.tick(1200);e.poll({status:'complete',request_id:id,result:{success:false,analysis_route:'B',request_id:id,error_code:'B_CREATE_FAILED'}});assert.equal(e.last().kind,'uncertain');assert.equal(e.last().checkedResult,true);assert.equal(e.forms.length,0);});
 check('lookup timeout with no receipt still requires manual folder check',()=>{const e=env();e.c.lookup(attempt);e.tick(60000);assert.equal(e.last().kind,'uncertain');assert.equal(e.last().checkedResult,true);assert.equal(e.forms.length,0);});
+
+const restoreInput=Object.fromEntries(A.keys.map(k=>[k,'']));
+Object.assign(restoreInput,{target_company_name:'架空企業',job_title:'架空求人',job_text:'  原文😀\n',benchmark_mode:'AI選定型',web_research_mode:A.webModes[1],research_date:'2026-12-01',no_official_website:false,proposal_count:5,proposal_length:100});
+const restoreData={schema_version:'b-resume-1.0',analysis_route:'B',report_version:'b-report-1.0',input:restoreInput};
+check('B resume typed exact input',()=>{assert.deepEqual(T.readResume(restoreData,A),restoreInput);assert.notEqual(T.readResume(restoreData,A),restoreInput);});
+check('B resume rejects stale case id or unknown fields',()=>{for(const k of ['case_id','request_id','resume_token','access_key'])assert.throws(()=>T.readResume({...restoreData,input:{...restoreInput,[k]:'secret'}},A));});
+check('B resume rejects bad input types',()=>{assert.throws(()=>T.readResume({...restoreData,input:{...restoreInput,proposal_count:'5'}},A));assert.throws(()=>T.readResume({...restoreData,input:{...restoreInput,employment_type_hint:'その他'}},A));});
+check('B resume supports URL-only',()=>assert.equal(T.readResume({...restoreData,input:{...restoreInput,job_text:'',job_url:'https://example.com/job'}},A).job_text,''));
+check('B resume disabled gate',()=>{const e=env(false);assert.throws(()=>e.c.resume({id:sid,token:'a'.repeat(32)},key));assert.equal(e.forms.length,0);});
+check('B resume POST only and correlated response',()=>{const e=env();e.c.resume({id:sid,token:'a'.repeat(32)},key);const f=e.forms[0].fields;assert.equal(f.mode,'b_resume');assert.equal(f.spreadsheet_id,sid);assert(!Object.hasOwn(f,'payload'));assert(!Object.hasOwn(f,'b_payload'));const m={type:'JOB_APPEAL_FOLLOWUP_RESULT',nonce:f.request_nonce,result:{success:true,data:restoreData}};e.message(success,{data:{...m,nonce:'bad'}});assert(e.c.busy());e.message(success,{data:m,origin:'https://evil.example'});assert(e.c.busy());e.message(success,{data:m});assert.equal(e.last().kind,'resumed');assert.deepEqual(e.last().input,restoreInput);assert.equal(e.forms.length,1);e.tick(60000);assert.equal(e.scripts.length,0);assert.equal(e.timers.size,0);});
+check('B resume timeout and cancellation read only',()=>{const e=env();e.c.resume({id:sid,token:'a'.repeat(32)},key);e.tick(46000);assert.equal(e.last().kind,'resume_error');assert.equal(e.scripts.length,0);e.c.resume({id:sid,token:'a'.repeat(32)},key);e.c.cancel();assert.equal(e.last().kind,'resume_error');assert.equal(e.scripts.length,0);});
+
 console.log('B transport tests: '+n+' PASS');

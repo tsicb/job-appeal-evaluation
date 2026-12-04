@@ -5,7 +5,7 @@ const ORIGIN='https://tsicb.github.io',ROOT='/job-appeal-evaluation/',A_KEY='job
 const idPattern=/^[A-Za-z0-9_-]{20,120}$/,tokenPattern=/^[A-Za-z0-9]{20,100}$/;
 function parseLink(value){
  let u;try{u=new URL(String(value).trim());}catch{throw Error('元帳票の「この条件で再分析する」リンクを貼り付けてください。');}
- if(u.origin!==ORIGIN||![ROOT,ROOT+'index.html',ROOT+'followup.html'].includes(u.pathname)||u.username||u.password||u.hash)throw Error('このアプリの再分析リンクを指定してください。');
+ if(u.origin!==ORIGIN||![ROOT,ROOT+'index.html',ROOT+'b.html',ROOT+'followup.html'].includes(u.pathname)||u.username||u.password||u.hash)throw Error('このアプリの再分析リンクを指定してください。');
  if(Array.from(u.searchParams.keys()).length!==2||u.searchParams.getAll('resume').length!==1||u.searchParams.getAll('token').length!==1)throw Error('再分析リンクが不完全です。');
  const id=u.searchParams.get('resume'),token=u.searchParams.get('token');
  if(!idPattern.test(id||'')||!tokenPattern.test(token||''))throw Error('再分析リンクの形式を確認してください。');

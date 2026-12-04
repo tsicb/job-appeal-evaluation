@@ -2,7 +2,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.BTransport=api;})(globalThis,function(){
 'use strict';
 const ENABLED=false; // Change only after approved GAS deployment and isolation review.
-const GAS_VERSIONS=Object.freeze(['3.10.0']);
+const GAS_VERSIONS=Object.freeze(['3.11.0']);
 const ORIGIN='https://tsicb.github.io';
 const ENDPOINT=/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 const REQ=/^req-b-[a-f0-9]{32}$/,CASE=/^case-b-[a-f0-9]{32}$/,TOKEN=/^[a-f0-9]{64}$/,ID=/^[A-Za-z0-9_-]{20,120}$/;
@@ -52,6 +52,13 @@ function readResult(r,job,direct){
  if(r.error_code==='REQUEST_IN_PROGRESS')return {kind:'pending',message:'同じ要求を処理中です。結果を確認しています。'};
  if(direct&&preflight.includes(r.error_code))return {kind:'rejected',message:r.error_code==='ACCESS_DENIED'?'接続キーが一致しません。再度接続確認してください。':'生成前の確認で停止しました（'+r.error_code+'）。入力・接続状況を確認してください。'};
  return {kind:'uncertain',message:'作成処理から正常な完了を確認できませんでした。保存先と同じ要求の結果を確認してください。',code:typeof r.error_code==='string'&&/^[A-Z_]{1,60}$/.test(r.error_code)?r.error_code:'B_CREATE_FAILED'};
+}
+function readResume(data,A){
+ if(!obj(data)||Object.keys(data).sort().join(',')!=='analysis_route,input,report_version,schema_version'||data.schema_version!=='b-resume-1.0'||data.analysis_route!=='B'||data.report_version!=='b-report-1.0'||!obj(data.input))throw Error('B再分析の入力形式を確認できません。');
+ const i=data.input,keys=A.keys.concat(['no_official_website','proposal_count','proposal_length']);
+ if(Object.keys(i).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(i,k))||A.keys.some(k=>typeof i[k]!=='string')||typeof i.no_official_website!=='boolean'||!Number.isInteger(i.proposal_count)||!Number.isInteger(i.proposal_length)||!['','正社員','非正規（アルバイト・パート・派遣）'].includes(i.employment_type_hint))throw Error('前回の入力条件が不足・不正です。');
+ A.normalizeInput(i,'case-b-'+'0'.repeat(32));
+ return {...i};
 }
 function acceptMessage(e,job,F){
  const d=e.data;
@@ -107,7 +114,7 @@ function createClient({window:w,document:doc,crypto,endpoint,F,A,enabled=ENABLED
  function start(kind,t,fields,retry=false){
   if(!enabled||closed||active)throw Error('接続機能は利用できません。');
   const j={kind,...t,retry,sawPending:false,deadline:now()+(kind==='auth'?45000:kind==='lookup'?45000:420000),timer:null,pollTimer:null,script:null,cb:null,frameElement:null,frame:null};
-  active=j;notify({kind:'waiting',message:kind==='auth'?'接続確認中です。':kind==='lookup'?'同じ要求の作成結果を確認しています。':'B帳票の作成を要求しました。'});
+  active=j;notify({kind:'waiting',message:kind==='resume'?'前回の入力条件を取得しています。':kind==='auth'?'接続確認中です。':kind==='lookup'?'同じ要求の作成結果を確認しています。':'B帳票の作成を要求しました。'});
   if(fields){
    const iframe=doc.createElement('iframe');iframe.name='jae_b_frame_'+randomHex(crypto,16);iframe.title='Bの接続・作成処理';iframe.hidden=true;iframe.referrerPolicy='no-referrer';
    const form=doc.createElement('form');form.method='POST';form.action=endpoint;form.target=iframe.name;form.acceptCharset='UTF-8';form.hidden=true;
@@ -115,21 +122,30 @@ function createClient({window:w,document:doc,crypto,endpoint,F,A,enabled=ENABLED
     doc.body.appendChild(iframe);j.frameElement=iframe;j.frame=iframe.contentWindow;
     for(const [name,value] of Object.entries(fields)){const el=doc.createElement('input');el.type='hidden';el.name=name;el.value=value;form.appendChild(el);}
     doc.body.appendChild(form);form.submit();
-   }catch{finish(j,{kind:kind==='auth'?'auth_timeout':'uncertain',message:'送信の完了を確認できません。作成結果を確認してください。'});return;}
+   }catch{finish(j,{kind:kind==='resume'?'resume_error':kind==='auth'?'auth_timeout':'uncertain',message:kind==='resume'?'再分析用の読み取り要求を送信できませんでした。':'送信の完了を確認できません。作成結果を確認してください。'});return;}
    finally{form.remove();}
   }
-  schedule(j,1200);
+  if(kind==='resume'){if(active===j)j.timer=w.setTimeout(()=>finish(j,{kind:'resume_error',message:'入力条件の取得がタイムアウトしました。元帳票・接続キー・対応GASを確認してください。'}),45000);}
+  else schedule(j,1200);
  }
- const message=e=>{const j=active,r=acceptMessage(e,j,F);if(!r)return;if(r.kind==='pending'){j.sawPending=true;notify({kind:'waiting',message:r.message});return;}finish(j,r);};
+ const message=e=>{const j=active;
+ if(j&&j.kind==='resume'){
+  if(!F.acceptMessage(e,{frame:j.frame,nonce:j.nonce}))return;
+  const r=e.data.result;
+  if(!r.success){finish(j,{kind:'resume_error',message:typeof r.message==='string'?r.message:'入力条件を取得できませんでした。'});return;}
+  try{finish(j,{kind:'resumed',message:'前回の入力条件を取得しました。',input:readResume(r.data,A)});}catch{finish(j,{kind:'resume_error',message:'取得したB再分析データを確認できません。'});}return;
+ }
+ const r=acceptMessage(e,j,F);if(!r)return;if(r.kind==='pending'){j.sawPending=true;notify({kind:'waiting',message:r.message});return;}finish(j,r);};
  w.addEventListener('message',message);
  return {
   authenticate(key){const f=authFields(key,crypto);start('auth',{id:f.auth_id,token:f.callback_token},f);},
+  resume(target,key){const nonce=randomHex(crypto,16),f=F.requestFields(target,key,nonce);f.mode='b_resume';start('resume',{nonce},f);},
   send(attempt,key,retry=false){const t=target(attempt),f=A.requestFields(attempt,key);f.response_mode='html';start('create',t,f,retry);},
   lookup(attempt){start('lookup',target(attempt),null);},
   busy(){return !!active;},
-  cancel(){if(active){const j=active;finish(j,{kind:j.kind==='auth'?'auth_timeout':'uncertain',message:j.kind==='auth'?'接続確認を終了しました。':'結果確認を終了しました。サーバー側の作成は続く場合があります。'});}},
+  cancel(){if(active){const j=active;finish(j,{kind:j.kind==='resume'?'resume_error':j.kind==='auth'?'auth_timeout':'uncertain',message:j.kind==='resume'?'入力条件の読み取りを終了しました。':j.kind==='auth'?'接続確認を終了しました。':'結果確認を終了しました。サーバー側の作成は続く場合があります。'});}},
   close(){closed=true;if(active){const j=active;active=null;clear(j);}w.removeEventListener('message',message);}
  };
 }
-return {ENABLED,GAS_VERSIONS,ORIGIN,authFields,target,pollUrl,readAuth,readResult,acceptMessage,readPoll,createClient};
+return {ENABLED,GAS_VERSIONS,ORIGIN,authFields,target,pollUrl,readAuth,readResult,acceptMessage,readPoll,readResume,createClient};
 });

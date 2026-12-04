@@ -271,3 +271,9 @@
 - b.html / b-page.css / b-page.js / b-app.js、lab/B_REQUEST_CONTRACT.mdを追加。固定v0.2の案件欄だけを置換。B専用乱数案件ID、入力確定/再コピー/編集解除/新規、正本J非改変、Gemini一発、現行B検証器で構造/参考/補正と集計/総括表示、法人表記差の確認待ち。生回答・入力はページ内、保存なしと明記。A保存領域・F・既存indexは不変。追加AIなし。
 - b-request-1.0 / b-report-1.0、mode=b_create、b_payload（旧Aのpayloadとは別）、req-b-32hex/callback token64hex、確定inputと生回答を再検証して要求生成。アクセスキーはフォーム外側のみ。UIのSheets作成はGAS未接続のため常時disabled。今回ネットワークは固定プロンプトfetchのみ。次はPrivate GAS側受付・独立再検証・b-report-1.0生成、既存短期結果再利用の接続、UI送信・結果取得、隔離実機。実GAS/Sheets/Pages配信/ブラウザ動作未確認。本番変更なし。
 - 合成テスト・no-GAS Node CIを追加。固定prefixと元原稿保持をV8で確認、以前の販売系回答の既存検証器直接投入も合格（元原稿の存在のみ）。Node CI結果は別途確認。実データ非公開。
+
+## 2026-12-04：B第5工程B・GAS生成候補完了
+- Private側候補v3.9.0（commit 71921684a4a71e874ba448438429eba400a5d154、Code.gs blob 026b969809e81e9d03ea72f558c382a59d406233）。B専用受付b_create/b_payload、固定origin・64hex token、既存接続キー・受付有効・サイズ・要求/入力/生回答再検証、独立b-report-1.0生成。Aのreq-b-誤受付防止、既存短期結果管理にB用route/case/request/token照合を追加、追加台帳/元JSON永続保存なし。公開検証器・レイアウトの固定版を候補に取り込み。A/F既存実装・manifest維持。
+- B専用の新規Sheetsを既存月フォルダへ格納、【B】命名、5〜6タブ、全値を文字列RichText、許可URLのみ明示リンク、出力後の値・式・リンク・タブ順照合、失敗時に新規ファイルのみ廃棄試行。Jは2万UTF-16単位以下の連続チャンク。他の45000字超セルは停止。再分析/Fのリンクは接続前案内のみ。実共有範囲・行高・文字列/リンク挙動は実機で確認。
+- no-GAS CI run 47300792991 success（新B合成36件と既存全ステップ）。公開Bアプリから組立てた合成要求IDで、既存販売系実回答をサーバ候補へ投入（元case_idのみ試験ID、J存在フラグ、企業/求人/勤務地は回答の値を使用した構造試験）。S12/事実26/B2/H6/T3/P5/Q5/商談6、184参照、URL補正12、参考3、6タブ行計画。実GAS/Sheets/Drive/Propertiesは操作なし。実案件非登録。
+- 5Cの通信契約：既存response_mode=jsonに加えhtmlを指定すると専用固定originへのJOB_APPEAL_B_RESULT（nonce=callback_token、result）を返す。早期認証/検証エラーは直接応答で、結果ポーリング用Propertyを作らない。結果照会は既存mode=result、req-b ID/token。受信時にorigin/iframe祖先/nonce/route/request/caseの必要な照合。進行中・通信不明は同一attempt維持、既存結果確認を優先、失敗時の新規生成は自動で行わない。GAS応答を受け取れない旧Version20に対し作成成功と表示しない。次はB画面に接続・認証・結果取得と再試行を実装（実稼働化は別途承認付き同期・デプロイ後）。A/F導線・B→Fは後工程。現行公開b.htmlの作成ボタンは無効のまま。本番v3.7.2/Version20不変。

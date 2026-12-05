@@ -1,7 +1,7 @@
 /* B connection candidate. Explicit release gate; never use a URL from user input. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.BTransport=api;})(globalThis,function(){
 'use strict';
-const ENABLED=false; // Change only after approved GAS deployment and isolation review.
+const ENABLED=true; // v3.11.0 / deployment 21; controlled production trial. Set false to stop new B clients.
 const GAS_VERSIONS=Object.freeze(['3.11.0']);
 const ORIGIN='https://tsicb.github.io';
 const ENDPOINT=/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;

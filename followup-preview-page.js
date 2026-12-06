@@ -77,9 +77,9 @@ async function copy(openGemini){
   if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error('clipboard');
   // Start clipboard permission/activation checks before a popup can take focus.
   // Both calls still occur synchronously in the user's click; navigation waits for copy.
-  const copying=navigator.clipboard.writeText(text);
+  const copying=Promise.resolve(navigator.clipboard.writeText(text)).then(()=>true,()=>false);
   if(openGemini){try{popup=window.open('about:blank','_blank');if(popup){popup.opener=null;if(popup.opener!==null){popup.close();popup=null;}}}catch{close();popup=null;}}
-  await copying;
+  if(!await copying)throw Error('clipboard');
   if(!active||revision!==rev){close();return;}
   let opened=false;if(popup){try{if(!popup.closed){popup.location.replace(GEMINI);opened=true;}}catch{close();}}
   if(openGemini&&!opened){$('outputOptions').open=true;status('outputStatus','コピーしました。Geminiを自動で開けなかったため、下のリンクから開いて貼り付けてください。','success');}

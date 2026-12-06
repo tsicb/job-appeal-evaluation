@@ -10,6 +10,8 @@ on:
       - 'followup-preview-page.js'
       - 'tests/followup-preview.test.cjs'
       - 'lab/followup-analysis-v1.1-candidate.md'
+      - 'lab/followup-analysis-v1.1.md'
+      - 'tests/fixtures/followup-v1.0.html'
       - 'tests/followup-modes.test.cjs'
       - 'b-response.js'
       - 'followup-page.js'

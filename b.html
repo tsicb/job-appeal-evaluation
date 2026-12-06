@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>B｜企業強み集中型・一括分析</title>
 <link rel="stylesheet" href="b-page.css">
-<script defer src="b-response.js"></script><script defer src="b-app.js"></script><script defer src="followup.js"></script><script defer src="b-transport.js"></script><script defer src="b-page.js"></script>
-</head>
+<script defer src="b-response.js"></script><script defer src="b-app.js"></script><script defer src="followup.js"></script><script defer src="b-transport.js"></script><script defer src="./mode-handoff.js"></script><script defer src="b-page.js"></script>
+<link rel="stylesheet" href="./mode-handoff.css"></head>
 <body>
 <main>
-<header class="hero"><div class="eyebrow">企業の魅力洗い出し＆原稿改善メーカー / B</div><h1>企業強み集中型・一括分析</h1><p>一度のAI実行で、企業の魅力・採用戦略・商談の出発点を見つけます。</p><div class="nav"><a href="./analysis.html" target="_blank" rel="noopener noreferrer">分析方式の選び方 ↗</a><a href="./" target="_blank" rel="noopener noreferrer">A｜総合分析 ↗</a><a href="./followup.html" target="_blank" rel="noopener noreferrer">F｜発展分析（試用） ↗</a><span>試用版 B 0.1 · 固定プロンプト v0.2</span></div></header>
+<header class="hero"><div class="eyebrow">企業の魅力洗い出し＆原稿改善メーカー / B</div><h1>企業強み集中型・一括分析</h1><p>一度のAI実行で、企業の魅力・採用戦略・商談の出発点を見つけます。</p><nav class="ab-modes" aria-label="分析方式"><button type="button" id="modeA">A｜総合分析<small>AI 2回・原稿診断＋企業強み</small></button><button type="button" id="modeB" aria-current="page">B｜企業強み集中型（試用）<small>AI 1回・魅力発掘と採用戦略</small></button></nav></header>
 <div class="notice" id="releaseNotice" role="status"><strong>試用版：</strong>対応GASで接続を確認した後、帳票を作成できます。入力・回答・作成要求はこのページを閉じるか更新すると失われます。</div>
 <section class="card" aria-label="社内接続と再分析"><details id="connectionDetails"><summary>社内接続設定</summary><label>社内接続キー<input id="gasKey" type="password" autocomplete="off" disabled></label><p id="keyNotice" class="muted">既存Aの保存済みキーを利用できます。このページから保存・変更はしません。</p><div class="actions"><button id="authenticate" type="button" disabled>接続を確認する</button></div><p id="authStatus" class="status" role="status">接続機能は未稼働です。</p></details><div id="resumePanel" hidden><h2>前回のB帳票から再分析</h2><p>元の求人原稿・分析条件のみ読み込みます。前回の分析結果は引き継ぎません。読み込み後に条件を確認し、新しい案件としてGeminiを1回実行してください。</p><div class="actions"><button id="resumeLoad" type="button" disabled>前回の入力条件を読み込む</button><button id="resumeClear" class="secondary" type="button">再分析をやめて新規入力</button></div><p id="resumeStatus" class="status" role="status" aria-live="polite"></p></div></section>
 <section class="card" aria-labelledby="step1"><div class="step">STEP 1</div><h2 id="step1">案件情報を入力する</h2><p class="muted">求人原稿を正本として、会社全体の情報や採用競合を調べます。網羅的な求人原稿診断は行いません。</p>
@@ -34,4 +34,4 @@
 <p id="readyStatus" class="status" role="status"></p><div class="actions"><button id="create" type="button" disabled>Google Sheetsを作成</button><button id="checkResult" class="secondary" type="button" disabled hidden>同じ要求の結果を確認</button><button id="retryCreate" class="secondary" type="button" disabled hidden>同じ要求で再送</button><button id="cancelWait" class="secondary" type="button" disabled hidden>結果確認を終了</button></div>
 <p id="createStatus" class="status" role="status" aria-live="polite"></p><div id="created" hidden><p id="createdName" class="preserve"></p><div class="actions"><a id="sheetLink" class="button" target="_blank" rel="noopener noreferrer" hidden>Google Sheetsを開く</a><a id="folderLink" class="button secondary" target="_blank" rel="noopener noreferrer" hidden>保存先を開く</a></div></div><p id="attemptNote" class="muted" hidden>結果が不明な場合は、再送より先に同じ要求の結果を確認してください。結果確認を終了しても、サーバー側の処理を取り消すわけではありません。更新・終了前に結果を確認してください。</p></section>
 <footer>企業理解の第一歩から、Fの発展分析へ。Aの保存データは変更しません。</footer>
-</main></body></html>
+<dialog id="modeDialog" aria-labelledby="modeDialogTitle"><h2 id="modeDialogTitle">Aの分析に切り替える</h2><p id="modeDialogText"></p><div class="row"><button type="button" id="modeUseB">Bの入力でAの新規分析を始める</button><button type="button" id="modeUseSaved">保存済みAを開く</button><button type="button" id="modeCancel">切り替えを中止</button></div></dialog></main></body></html>

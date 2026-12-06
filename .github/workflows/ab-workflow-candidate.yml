@@ -1,0 +1,43 @@
+name: A/B/F workflow tests (no GAS access)
+on:
+  push:
+    branches: ['candidate/ab-workflow', 'release/f-v1.1', main]
+    paths:
+      - 'index.html'
+      - 'analysis.html'
+      - 'b*'
+      - 'followup*'
+      - 'mode-handoff*'
+      - 'lab/followup-analysis*'
+      - 'lab/one-pass-json-strength*'
+      - 'tests/**'
+      - '.github/workflows/ab-workflow-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check mode-handoff.js && node tests/mode-handoff.test.cjs
+      - run: node tests/b-response.test.cjs && node tests/b-app.test.cjs && node tests/b-transport.test.cjs
+      - run: node tests/followup-ui.test.cjs && node tests/followup-modes.test.cjs && node tests/followup-preview.test.cjs
+  real-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium firefox
+      - run: node tests/ab-f-real-browser.test.cjs

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),M=require('../followup-modes.js');
-const tpl=fs.readFileSync('lab/followup-analysis-v1.1-candidate.md','utf8');
+const tpl=fs.readFileSync('lab/followup-analysis-v1.1.md','utf8');
 function fixture(){const i={target_company_name:'合成企業',job_title:'合成求人',job_text:'原文\n原文2',work_location:'合成地',employment_type_hint:'正社員',entity_notes:'要確認'};return {schema_version:'1.0',input:i,warnings:['留保'],counts:{analysis:1,strength:1,priority:1,sales:1,story:1,sources:1,coverage:1,unresolved:1,review:0,proposals:1,facts:1},base:{'案件情報':{target_company_name:i.target_company_name,job_title:i.job_title},'貴社原稿分析':[{'No.':'1'}],'貴社の採用競争力・強み分析':{'強み':[{'強み':'合成'}]},'評価サマリー':{'重点提案':[{}]},'商談準備メモ':{'重点別':[{}],'6段階の商談ストーリー':[{}]},'参照ソース':[{'ソースID':'S001','制約・注意':'要確認'}],'調査範囲':[{}],'未確認事項':[{}],'確認メモ':[],'資料の制約':['元JSONではない']}};}
 function bFixture(){
  const i={target_company_name:'合成企業',job_title:'合成求人',job_text:'原文\n原文2',work_location:'合成地',employment_type_hint:'正社員',benchmark_mode:'AI選定型',proposal_count:5,proposal_length:100};

@@ -1,4 +1,4 @@
-/* F v1.1 candidate. Pure functions. Not loaded by production pages. */
+/* F v1.1 pure functions. */
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./followup.js'):root.Followup);if(typeof module==='object'&&module.exports)module.exports=api;else root.FollowupModes=api;})(globalThis,function(F){
 'use strict';
 const VERSION='1.1',MEMO_VERSION='1.0',MAX_ROWS=200,MAX_CHARS=40000;
@@ -51,7 +51,7 @@ function candidates(d){
  return items;
 }
 function listCandidates(raw,all=false){const list=candidates(readData(raw).data);return all?list:['strength','proposal'].flatMap(k=>list.filter(x=>x.group===k).slice(0,5));}
-function instructionPrefix(template){const marker='\n## 案件情報・入力資料\n';if(typeof template!=='string'||!template.startsWith('# F｜分析結果からの深掘り・発展分析 v1.1（実装候補・未採用）')||template.split(marker).length!==2||!template.includes('以上、F 深掘り分析完了。'))throw Error('F v1.1候補を確認できません。');return template.split(marker)[0];}
+function instructionPrefix(template){const marker='\n## 案件情報・入力資料\n';if(typeof template!=='string'||!template.startsWith('# F｜分析結果からの深掘り・発展分析 v1.1\n')||template.split(marker).length!==2||!template.includes('以上、F 深掘り分析完了。'))throw Error('F v1.1を確認できません。');return template.split(marker)[0];}
 function requestFields(target,key,nonce){return {...F.requestFields(target,key,nonce),memo_version:MEMO_VERSION};}
 function buildPrompt(template,raw,opts){
  const prefix=instructionPrefix(template),{data:d,memo}=readData(raw),i=d.input;

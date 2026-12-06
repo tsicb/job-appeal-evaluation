@@ -1,4 +1,4 @@
-/* F workflow candidate, not connected to the production entry. */
+/* F 1.1 workflow; shared by canonical and preview links. */
 (function(){
 'use strict';
 const F=window.Followup,M=window.FollowupModes,$=id=>document.getElementById(id),GEMINI='https://gemini.google.com/app';
@@ -72,12 +72,14 @@ async function copy(openGemini){
  let text,popup=null,rev=revision;
  try{text=generate();preview(text);}catch(e){status('outputStatus',e.message,'error');return;}
  copyBusy=true;update();
- // Reserve a blank tab during the actual click, never put report contents in its URL.
- if(openGemini){try{popup=window.open('about:blank','_blank');if(popup){popup.opener=null;if(popup.opener!==null){popup.close();popup=null;}}}catch{try{popup?.close();}catch{}popup=null;}}
  const close=()=>{try{popup?.close();}catch{}};
  try{
   if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error('clipboard');
-  await navigator.clipboard.writeText(text);
+  // Start clipboard permission/activation checks before a popup can take focus.
+  // Both calls still occur synchronously in the user's click; navigation waits for copy.
+  const copying=Promise.resolve(navigator.clipboard.writeText(text)).then(()=>true,()=>false);
+  if(openGemini){try{popup=window.open('about:blank','_blank');if(popup){popup.opener=null;if(popup.opener!==null){popup.close();popup=null;}}}catch{close();popup=null;}}
+  if(!await copying)throw Error('clipboard');
   if(!active||revision!==rev){close();return;}
   let opened=false;if(popup){try{if(!popup.closed){popup.location.replace(GEMINI);opened=true;}}catch{close();}}
   if(openGemini&&!opened){$('outputOptions').open=true;status('outputStatus','コピーしました。Geminiを自動で開けなかったため、下のリンクから開いて貼り付けてください。','success');}
@@ -105,9 +107,9 @@ connectionOpen=$('key').value.trim().length<24;
 window.addEventListener('pagehide',()=>{active=false;dispose();target=null;clearData();clearConsultation();$('key').value='';$('keyState').textContent='';$('reportLink').value='';if($('linkDialog').open)closeDialog();status('readStatus','元の帳票から開き直してください。');update();});
 window.addEventListener('pageshow',e=>{if(e.persisted){active=true;booted=!!template&&!!endpoint;connectionOpen=true;status('readStatus','元の帳票から開き直すか、有効なリンクを指定してください。');update();}});
 update();
-Promise.all([fetch('./index.html',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'}),fetch('./lab/followup-analysis-v1.1-candidate.md',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'})]).then(async rs=>{
+Promise.all([fetch('./index.html',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'}),fetch('./lab/followup-analysis-v1.1.md',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'})]).then(async rs=>{
  if(rs.some(r=>!r.ok))throw Error('準備失敗');const [a,p]=await Promise.all(rs.map(r=>r.text()));if(!active)return;endpoint=F.endpointFromA(a);M.instructionPrefix(p);template=p;booted=true;
  if(target){status('readStatus',connectionOpen?'接続キーを入力してください。':'対象を指定しました。');update();if(!connectionOpen)load();}
  else{if(!$('readStatus').textContent||$('readStatus').textContent==='準備しています…')status('readStatus','元帳票から開いてください。');update();}
-}).catch(()=>{if(active){status('readStatus','接続先またはF v1.1候補を準備できませんでした。ページを再読み込みしてください。','error');update();}});
+}).catch(()=>{if(active){status('readStatus','接続先またはF v1.1を準備できませんでした。ページを再読み込みしてください。','error');update();}});
 })();

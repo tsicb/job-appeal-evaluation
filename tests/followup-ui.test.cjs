@@ -25,7 +25,7 @@ t('F prompt unchanged',()=>{const d=fixture(),special='$& '+String.fromCharCode(
 t('web option',()=>assert.ok(F.buildPrompt(tpl,fixture(),'相談','',true).includes('Web調査：必要に応じて可')));
 t('empty question',()=>assert.throws(()=>F.buildPrompt(tpl,fixture(),'  ','',true)));
 t('template mismatch',()=>assert.throws(()=>F.instructionPrefix('bad')));
-t('UI DOM and no persistence',()=>{const h=fs.readFileSync('followup.html','utf8'),s=fs.readFileSync('followup-page.js','utf8');new vm.Script(s);const ids=Array.from(h.matchAll(/id="([^"]+)"/g),m=>m[1]);assert.equal(new Set(ids).size,ids.length);for(const m of s.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);assert.ok(!/localStorage\s*\.\s*(setItem|removeItem|clear)|sessionStorage|innerHTML|document\.write|eval\(/.test(s));assert.ok(h.includes('content="no-referrer"'));});
+t('UI DOM and no persistence',()=>{const h=fs.readFileSync('tests/fixtures/followup-v1.0.html','utf8'),s=fs.readFileSync('followup-page.js','utf8');new vm.Script(s);const ids=Array.from(h.matchAll(/id="([^"]+)"/g),m=>m[1]);assert.equal(new Set(ids).size,ids.length);for(const m of s.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);assert.ok(!/localStorage\s*\.\s*(setItem|removeItem|clear)|sessionStorage|innerHTML|document\.write|eval\(/.test(s));assert.ok(h.includes('content="no-referrer"'));});
 
 function bFixture(){
  const i={target_company_name:'合成企業',job_title:'合成求人',job_text:'原文\n原文2',work_location:'合成地',employment_type_hint:'正社員',benchmark_mode:'AI選定型',proposal_count:5,proposal_length:100};
@@ -42,7 +42,7 @@ console.log('FOLLOWUP_UI_TESTS: '+count+' PASS');
 
 
 async function lifecycle(){
- const h=fs.readFileSync('followup.html','utf8'),code=fs.readFileSync('followup-page.js','utf8');
+ const h=fs.readFileSync('tests/fixtures/followup-v1.0.html','utf8'),code=fs.readFileSync('followup-page.js','utf8');
  const events={},nodes={},forms=[],frames=[],timers=new Map();let nextTimer=0,copied='';
  function element(id){return {id,value:'',checked:id==='allowWeb',disabled:false,hidden:false,textContent:'',dataset:{},events:{},addEventListener(n,f){this.events[n]=f},remove(){this.removed=true},appendChild(x){(this.children||(this.children=[])).push(x)},focus(){},select(){},click(){}};}
  for(const m of h.matchAll(/id="([^"]+)"/g))nodes[m[1]]=element(m[1]);

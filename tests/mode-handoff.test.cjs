@@ -1,0 +1,30 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto').webcrypto,H=require('../mode-handoff.js'),B=require('../b-app.js');
+let count=0;function t(name,fn){try{fn();count++;}catch(e){throw Error(name+': '+e.message);}}
+function storage(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};}
+const a={targetCompanyName:'合成会社',jobTitle:'合成職種',workLocation:'東京',employmentTypeHint:'正社員',jobUrl:'',jobText:'原稿\n  空白 \r\n',targetCompanyUrl:'',noOfficialWebsite:true,companyUrls:'参考\nURL',entityNotes:'補足',target:'対象',proposalCount:'7',textLength:'150',webMode:'broad'};
+const stamp='a'.repeat(64),now=1000000;
+const b=H.toRoute('B',a);
+t('14 fields round trip',()=>{assert.equal(H.fields.length,14);assert.deepEqual(H.canonical('B',b),a);assert.equal(b.job_text,a.jobText);});
+for(const [i,web] of ['specified','balanced','broad'].entries())t('web mapping '+web,()=>{const d={...a,webMode:web};assert.equal(H.toRoute('B',d).web_research_mode,B.webModes[i]);assert.deepEqual(H.canonical('B',H.toRoute('B',d)),d);});
+t('partial inputs allowed',()=>{const v={...a,targetCompanyName:'',jobTitle:'',jobText:'',employmentTypeHint:''};assert.deepEqual(H.canonical('B',H.toRoute('B',v)),v);});
+t('only shared inputs',()=>{const p=H.make('A','B',{...a,gasAccessKey:'KEY',jsonInput:'ANSWER',request_id:'ID',caseId:'CASE'},now);assert.deepEqual(p.input,a);assert(!JSON.stringify(p).includes('ANSWER'));});
+t('B private data not transferred',()=>{const p=H.make('B','A',{...b,benchmark_mode:'人間指定型',designated_benchmarks:'PRIVATE',gasKey:'KEY',case_id:'CASE'},now,stamp);assert.deepEqual(p.input,a);assert(!JSON.stringify(p).includes('PRIVATE'));});
+for(const bad of [{webMode:'bad'},{proposalCount:'1'},{textLength:'1000'},{employmentTypeHint:'bad'},{noOfficialWebsite:'true'},{jobText:3},{jobText:'x'.repeat(2000001)}])t('invalid input',()=>assert.throws(()=>H.canonical('A',{...a,...bad})));
+t('A to B one use',()=>{const s=storage();H.store(s,H.make('A','B',a,now));assert.deepEqual(H.take(s,'B',now,true),{input:b,stamp:''});assert.equal(s.getItem(H.KEY),null);assert.throws(()=>H.take(s,'B',now,true));});
+t('B to A one use',()=>{const s=storage();H.store(s,H.make('B','A',b,now,stamp));assert.deepEqual(H.take(s,'A',now,true),{input:a,stamp});assert.equal(s.getItem(H.KEY),null);});
+for(const time of [now-1,now+H.TTL+1])t('expiry and future',()=>{const s=storage();H.store(s,H.make('A','B',a,now));assert.throws(()=>H.take(s,'B',time,true));assert.equal(s.getItem(H.KEY),null);});
+t('wrong destination',()=>{const s=storage();H.store(s,H.make('A','B',a,now));assert.throws(()=>H.take(s,'A',now,true));});
+t('normal resume does not consume as input',()=>{const s=storage();H.store(s,H.make('A','B',a,now));assert.equal(H.take(s,'B',now,false),null);assert.equal(s.getItem(H.KEY),null);assert(!H.isSwitch('?resume=a&token=b&switch=1'));});
+t('invalid JSON',()=>{const s=storage();s.setItem(H.KEY,'{');assert.throws(()=>H.take(s,'B',now,true));});
+t('unknown envelope fields rejected',()=>{const s=storage();H.store(s,{...H.make('A','B',a,now),token:'x'});assert.throws(()=>H.take(s,'B',now,true));});
+t('unknown input fields rejected',()=>{const s=storage();const p=H.make('A','B',a,now);p.input.token='x';H.store(s,p);assert.throws(()=>H.take(s,'B',now,true));});
+t('storage failure',()=>assert.throws(()=>H.store({setItem(){},getItem(){return null}},H.make('A','B',a,now))));
+t('A pending/uncertain',()=>{for(const d of [{pendingGasRequestId:'x'},{lastReportResult:{indeterminate:true}},{lastReportResult:{pending:true}}])assert(H.aBusy(d));assert(!H.aBusy({lastReportResult:{success:true}}));});
+t('A progress detection',()=>{for(const d of [{researchSent:true},{researchJsonInput:'x'},{jsonInput:'x'},{gasRequestId:'x'},{promptCopyRecord:{analysis:'x'}}])assert(H.aProgress(d));assert(!H.aProgress(a));});
+t('B blocked states',()=>{for(const s of [{busy:true},{operation:'resume'},{resumeTarget:{}},{attempt:{},outcome:'uncertain'},{attempt:{},outcome:'waiting'}])assert(H.bBusy(s));assert(!H.bBusy({attempt:{},outcome:'success'}));assert(!H.bBusy({attempt:{},outcome:'rejected'}));});
+t('B loss',()=>{for(const s of [{snapshot:{}},{raw:'x'},{custom:true},{attempt:{}}])assert(H.bLoss(s));assert(!H.bLoss({}));});
+t('saved A older key and no secret in transfer',()=>{const s=storage();s.setItem(H.A_KEYS[1],JSON.stringify({...a,gasAccessKey:'secret'}));const d=H.savedA(s);assert.equal(d.key,H.A_KEYS[1]);assert(H.savedHasInput(d));assert(!JSON.stringify(H.make('B','A',b,now,stamp)).includes('secret'));});
+t('no saved A',()=>{const s=storage();assert(!H.savedHasInput(H.savedA(s)));});
+t('navigation DOM / syntax',()=>{const aa=fs.readFileSync('index.html','utf8'),bb=fs.readFileSync('b.html','utf8'),an=fs.readFileSync('analysis.html','utf8'),bp=fs.readFileSync('b-page.js','utf8');for(const h of [aa,bb]){const nav=h.match(/<nav class="ab-modes"[\s\S]*?<\/nav>/)[0];assert(nav.includes('id="modeA"')&&nav.includes('id="modeB"'));assert(!nav.includes('target=')&&!nav.includes('followup'));}assert(!an.includes('followup.html')&&!an.includes('target="_blank"'));new Function(aa.match(/<script>("use strict";[\s\S]*?)<\/script>/)[1]);new Function(bp);assert(aa.includes('location.assign("./b.html?switch=1")'));assert(bp.includes("location.assign('./index.html?switch=1')"));assert(bb.includes('id="modeDialog"'));});
+(async()=>{const s=storage(),before=H.savedA(s),f=await H.fingerprint(before,crypto);assert.match(f,/^[a-f0-9]{64}$/);s.setItem(H.A_KEYS[0],JSON.stringify(a));const f2=await H.fingerprint(H.savedA(s),crypto);assert.notEqual(f,f2);assert.equal(f2,await H.fingerprint(H.savedA(s),crypto));count++;console.log('MODE_HANDOFF_TESTS: '+count+' PASS');})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -14,9 +14,10 @@ function clearValidation(){validated=null;validationRaw='';$('result').hidden=tr
 function validatedReady(){return !!(snapshot&&validated&&validationRaw===raw.value&&validated.ok&&(validated.canGenerate||validated.requiresCaseConfirmation&&$('caseConfirm').checked));}
 function authenticated(){return !!(client&&authKey&&authKey===$('gasKey').value.trim());}
 function sync(){
+ const H=globalThis.ModeHandoff;$('modeB').disabled=false;$('modeA').disabled=H.bBusy({busy,operation,resumeTarget,attempt,outcome});
  const transmitting=!!operation,locked=!!attempt;
  inputFields.disabled=!!snapshot||busy||transmitting;prepare.disabled=!!snapshot||busy||transmitting||!!resumeTarget;edit.disabled=!snapshot||busy||transmitting||locked;copy.disabled=!snapshot||busy||transmitting;
- raw.disabled=locked||transmitting;$('caseConfirm').disabled=locked||transmitting;validate.disabled=!snapshot||!raw.value.trim()||busy||transmitting||locked;$('reset').disabled=transmitting||busy;syncOfficial();
+ raw.disabled=locked||transmitting;$('caseConfirm').disabled=locked||transmitting;validate.disabled=!snapshot||!raw.value.trim()||busy||transmitting||locked;$('reset').disabled=transmitting||busy||!!(attempt&&outcome!=='success');syncOfficial();
  $('gasKey').disabled=!enabled||!client||transmitting;$('authenticate').disabled=!enabled||!client||transmitting||$('gasKey').value.trim().length<24;
  $('create').disabled=!enabled||!authenticated()||!validatedReady()||locked||transmitting||busy;
  $('checkResult').hidden=!attempt||outcome==='success';$('checkResult').disabled=!enabled||!client||!attempt||transmitting||outcome==='success';
@@ -116,7 +117,7 @@ function renderValidation(){
 }
 prepare.addEventListener('click',preparePrompt);copy.addEventListener('click',copyPrompt);
 edit.addEventListener('click',()=>{if(confirm('入力の確定を解除します。次回コピー時に新しい案件IDを発行します。よろしいですか？'))unlock(false);});
-$('reset').addEventListener('click',()=>{if(operation||busy)return;const warning=attempt&&outcome!=='success'?'作成結果が未確認です。新規案件にすると同じ要求の確認情報が失われます。保存先を確認済みですか？ ':'';
+$('reset').addEventListener('click',()=>{if(operation||busy||attempt&&outcome!=='success')return;const warning=attempt&&outcome!=='success'?'作成結果が未確認です。新規案件にすると同じ要求の確認情報が失われます。保存先を確認済みですか？ ':'';
  if(confirm(warning+'このBページの入力・回答を消去して新規案件にしますか？'))unlock(true);});
 $('no_official_website').addEventListener('change',()=>{if($('no_official_website').checked&&$('target_company_url').value.trim()){$('no_official_website').checked=false;status('inputStatus','公式URLを消してから指定してください。','error');}syncOfficial();});
 raw.addEventListener('input',()=>{clearValidation();sync();});validate.addEventListener('click',renderValidation);$('caseConfirm').addEventListener('change',()=>{ready();sync();});
@@ -137,8 +138,46 @@ function boot(){
   status('authStatus','社内接続を確認してください。');sync();
  }).catch(()=>{if(bootId!==bootEpoch)return;status('authStatus','通常分析Aの接続先を確認できません。','error');sync();});
 }
+const H=globalThis.ModeHandoff;
+function switchBlocked(){return H.bBusy({busy,operation,resumeTarget,attempt,outcome});}
+function switchLoss(){const v=values();return H.bLoss({snapshot,raw:raw.value,attempt,custom:v.benchmark_mode!==A.modes[0]||!!v.designated_benchmarks.trim()||!!v.comparison_focus.trim()||v.research_date!==A.jstDate(new Date())});}
+function acknowledgeLoss(){return !switchLoss()||confirm('Bの生成済みプロンプト・回答・結果確認情報・B専用設定はAに引き継がれません。必要な内容を保存しましたか？');}
+let reviewedA=null;
+async function goA(useB){
+ if(switchBlocked())return;
+ if(!acknowledgeLoss())return;
+ try{
+  if(!useB){sessionStorage.removeItem(H.KEY);location.assign('./index.html');return;}
+  const stored=H.savedA(window.localStorage);
+  if(reviewedA&&(stored.key!==reviewedA.key||stored.raw!==reviewedA.raw))throw Error('保存済みAが変化しました。もう一度切替を選んでください。');
+  if(H.aBusy(stored.data))throw Error('Aに作成結果未確認の案件があります。保存済みAを開いて確認してください。');
+  const captured=values();busy=true;sync();
+  const stamp=await H.fingerprint(stored,crypto);
+  const fresh=H.savedA(window.localStorage);
+  if(fresh.key!==stored.key||fresh.raw!==stored.raw||JSON.stringify(values())!==JSON.stringify(captured)||operation||attempt&&outcome!=='success')throw Error('入力または保存済みAが変わりました。切替を中止します。');
+  H.store(sessionStorage,H.make('B','A',captured,Date.now(),stamp));location.assign('./index.html?switch=1');
+ }catch(e){status('inputStatus','方式切替：'+e.message,'error');}
+ finally{busy=false;reviewedA=null;sync();}
+}
+$('modeB').onclick=()=>{};
+$('modeA').onclick=()=>{if(switchBlocked())return;try{reviewedA=H.savedA(window.localStorage);if(H.savedHasInput(reviewedA)||H.aBusy(reviewedA.data)){
+ $('modeDialogText').textContent=H.aBusy(reviewedA.data)?'保存済みAに作成結果未確認の案件があります。既存Aを開いて確認してください。':'Aに保存された案件があります。Bの入力で開始すると保存済みAの入力・回答が置き換わります。';
+ $('modeUseB').disabled=H.aBusy(reviewedA.data);$('modeDialog').showModal();
+ }else goA(true);}catch(e){status('inputStatus','方式切替：'+e.message,'error');}};
+$('modeUseB').onclick=()=>{$('modeDialog').close();goA(true);};
+$('modeUseSaved').onclick=()=>{$('modeDialog').close();goA(false);};
+$('modeCancel').onclick=()=>{reviewedA=null;$('modeDialog').close();};
+$('modeDialog').addEventListener('cancel',()=>{reviewedA=null;});
+function receiveHandoff(){
+ if(window.top!==window||location.origin!==A.ORIGIN)return false;
+ const explicit=H.isSwitch(location.search);let x=null;
+ try{x=H.take(sessionStorage,'B',Date.now(),explicit);if(explicit)history.replaceState(null,'',location.pathname);if(x){for(const [k,v] of Object.entries(x.input)){if(k==='no_official_website')$(k).checked=v;else $(k).value=v;}status('inputStatus','Aの共通入力を引き継ぎました。','ok');}}
+ catch(e){if(explicit)try{history.replaceState(null,'',location.pathname)}catch{}status('inputStatus','方式切替：'+e.message,'error');}
+ return explicit;
+}
 $('research_date').value=A.jstDate(new Date());
-if(location.search&&window.top===window&&location.origin===A.ORIGIN){
+const wasSwitch=receiveHandoff();
+if(!wasSwitch&&location.search&&window.top===window&&location.origin===A.ORIGIN){
  const original=location.href;
  try{history.replaceState(null,'',location.pathname);resumeTarget=F.parseLink(original);
   $('connectionDetails').open=true;

@@ -1,0 +1,20 @@
+name: A/B workflow candidate tests (no GAS access)
+on:
+  push:
+    branches: ['candidate/ab-workflow']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check mode-handoff.js && node tests/mode-handoff.test.cjs
+      - run: node tests/b-response.test.cjs && node tests/b-app.test.cjs && node tests/b-transport.test.cjs
+      - run: node tests/followup-ui.test.cjs && node tests/followup-modes.test.cjs && node tests/followup-preview.test.cjs

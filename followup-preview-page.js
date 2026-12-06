@@ -72,12 +72,14 @@ async function copy(openGemini){
  let text,popup=null,rev=revision;
  try{text=generate();preview(text);}catch(e){status('outputStatus',e.message,'error');return;}
  copyBusy=true;update();
- // Reserve a blank tab during the actual click, never put report contents in its URL.
- if(openGemini){try{popup=window.open('about:blank','_blank');if(popup){popup.opener=null;if(popup.opener!==null){popup.close();popup=null;}}}catch{try{popup?.close();}catch{}popup=null;}}
  const close=()=>{try{popup?.close();}catch{}};
  try{
   if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error('clipboard');
-  await navigator.clipboard.writeText(text);
+  // Start clipboard permission/activation checks before a popup can take focus.
+  // Both calls still occur synchronously in the user's click; navigation waits for copy.
+  const copying=navigator.clipboard.writeText(text);
+  if(openGemini){try{popup=window.open('about:blank','_blank');if(popup){popup.opener=null;if(popup.opener!==null){popup.close();popup=null;}}}catch{close();popup=null;}}
+  await copying;
   if(!active||revision!==rev){close();return;}
   let opened=false;if(popup){try{if(!popup.closed){popup.location.replace(GEMINI);opened=true;}}catch{close();}}
   if(openGemini&&!opened){$('outputOptions').open=true;status('outputStatus','コピーしました。Geminiを自動で開けなかったため、下のリンクから開いて貼り付けてください。','success');}

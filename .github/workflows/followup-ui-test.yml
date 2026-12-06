@@ -5,6 +5,9 @@ on:
     paths:
       - 'followup.html'
       - 'followup.js'
+      - 'followup-modes.js'
+      - 'lab/followup-analysis-v1.1-candidate.md'
+      - 'tests/followup-modes.test.cjs'
       - 'b-response.js'
       - 'followup-page.js'
       - 'lab/followup-analysis-v1.0.md'
@@ -26,3 +29,4 @@ jobs:
           node-version: '22'
       - run: node --check followup.js && node --check followup-page.js
       - run: node tests/followup-ui.test.cjs
+      - run: node --check followup-modes.js && node tests/followup-modes.test.cjs

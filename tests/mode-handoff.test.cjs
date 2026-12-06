@@ -22,7 +22,7 @@ t('unknown input fields rejected',()=>{const s=storage();const p=H.make('A','B',
 t('storage failure',()=>assert.throws(()=>H.store({setItem(){},getItem(){return null}},H.make('A','B',a,now))));
 t('A pending/uncertain',()=>{for(const d of [{pendingGasRequestId:'x'},{lastReportResult:{indeterminate:true}},{lastReportResult:{pending:true}}])assert(H.aBusy(d));assert(!H.aBusy({lastReportResult:{success:true}}));});
 t('A progress detection',()=>{for(const d of [{researchSent:true},{researchJsonInput:'x'},{jsonInput:'x'},{gasRequestId:'x'},{promptCopyRecord:{analysis:'x'}}])assert(H.aProgress(d));assert(!H.aProgress(a));});
-t('B blocked states',()=>{for(const s of [{busy:true},{operation:'resume'},{resumeTarget:{}},{attempt:{},outcome:'uncertain'},{attempt:{},outcome:'waiting'}])assert(H.bBusy(s));assert(!H.bBusy({attempt:{},outcome:'success'}));});
+t('B blocked states',()=>{for(const s of [{busy:true},{operation:'resume'},{resumeTarget:{}},{attempt:{},outcome:'uncertain'},{attempt:{},outcome:'waiting'}])assert(H.bBusy(s));assert(!H.bBusy({attempt:{},outcome:'success'}));assert(!H.bBusy({attempt:{},outcome:'rejected'}));});
 t('B loss',()=>{for(const s of [{snapshot:{}},{raw:'x'},{custom:true},{attempt:{}}])assert(H.bLoss(s));assert(!H.bLoss({}));});
 t('saved A older key and no secret in transfer',()=>{const s=storage();s.setItem(H.A_KEYS[1],JSON.stringify({...a,gasAccessKey:'secret'}));const d=H.savedA(s);assert.equal(d.key,H.A_KEYS[1]);assert(H.savedHasInput(d));assert(!JSON.stringify(H.make('B','A',b,now,stamp)).includes('secret'));});
 t('no saved A',()=>{const s=storage();assert(!H.savedHasInput(H.savedA(s)));});

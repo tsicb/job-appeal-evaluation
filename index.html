@@ -1593,7 +1593,7 @@ $("newCaseBtn").onclick=()=>{if(ModeHandoff.aBusy(state())||modeResumePending){s
 const modal=$("modalBg");$("helpBtn").onclick=()=>{modal.classList.add("open");document.body.style.overflow="hidden";$("closeBtn").focus()};function closeModal(){modal.classList.remove("open");document.body.style.overflow=$("settingsModalBg").classList.contains("open")?"hidden":"";$("helpBtn").focus()}$("closeBtn").onclick=closeModal;modal.onclick=e=>{if(e.target===modal)closeModal()};document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal.classList.contains("open"))closeModal()});async function initModeWorkflow(){
  const H=ModeHandoff,main=document.querySelector("main"),explicit=H.isSwitch(location.search);let transfer=null,error="";
  if(main)main.inert=true;
- try{transfer=H.take(sessionStorage,"A",Date.now(),explicit);if(explicit)history.replaceState(null,"",location.pathname);
+ try{if(explicit&&(window.top!==window||location.origin!=="https://tsicb.github.io"))throw Error("正規のアプリをトップレベルで開いてください。");transfer=H.take(sessionStorage,"A",Date.now(),explicit);if(explicit)history.replaceState(null,"",location.pathname);
   if(transfer){const stored=H.savedA(localStorage),stamp=await H.fingerprint(stored,crypto),fresh=H.savedA(localStorage);
    if(stamp!==transfer.stamp||fresh.key!==stored.key||fresh.raw!==stored.raw||H.aBusy(fresh.data))throw Error("保存済みAの状態が変わったため引き継ぎを中止しました。既存案件を保持します。");
   }
@@ -1610,11 +1610,12 @@ const modal=$("modalBg");$("helpBtn").onclick=()=>{modal.classList.add("open");d
 }
 $("modeA").onclick=()=>{};
 $("modeB").onclick=()=>{
- const H=ModeHandoff,d=state();if(H.aBusy(d)||modeResumePending){status("作成・復元結果を確認してから方式を切り替えてください。","error");return}
+ const H=ModeHandoff,d=state();if(window.top!==window||location.origin!=="https://tsicb.github.io"){status("正規のアプリをトップレベルで開いてください。","error");return}if(H.aBusy(d)||modeResumePending){status("作成・復元結果を確認してから方式を切り替えてください。","error");return}
  if(H.aProgress(d)&&!confirm("Aの分析状態・回答はAに保存したまま、共通入力だけでBを開始しますか？"))return;
  try{const record=H.make("A","B",d,Date.now());save();if(localStorage.getItem(KEY)!==JSON.stringify(state()))throw Error("Aの保存を確認できません。");
  H.store(sessionStorage,record);location.assign("./b.html?switch=1");}catch(e){status("方式切替： "+e.message,"error");}
 };
+window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 initModeWorkflow();
 </script>
 </body>

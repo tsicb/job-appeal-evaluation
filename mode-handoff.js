@@ -16,7 +16,7 @@ function toRoute(route,v){const c=canonical('A',v);if(route==='A')return c;if(ro
 function hasInput(c){return fields.slice(0,11).some(([k])=>k==='noOfficialWebsite'?c[k]===true:!!String(c[k]||'').trim());}
 function aBusy(d){return !!(d&&(d.pendingGasRequestId||d.lastReportResult?.indeterminate||d.lastReportResult?.pending));}
 function aProgress(d){return !!(d&&(d.researchSent||d.proSent||d.researchJsonInput||d.jsonInput||d.gasRequestId||d.lastReportResult||d.promptCopyRecord?.research||d.promptCopyRecord?.analysis));}
-function bBusy(s){return !!(s.busy||s.operation||s.resumeTarget||s.attempt&&s.outcome!=='success');}
+function bBusy(s){return !!(s.busy||s.operation||s.resumeTarget||s.attempt&&!['success','rejected'].includes(s.outcome));}
 function bLoss(s){return !!(s.snapshot||s.raw||s.attempt||s.custom);}
 function savedA(storage){for(const k of A_KEYS){const raw=storage.getItem(k);if(raw){try{const data=JSON.parse(raw);if(data&&typeof data==='object'&&!Array.isArray(data))return {key:k,raw,data};}catch{}}}return {key:'',raw:'',data:null};}
 async function fingerprint(s,cryptoProvider){const bytes=new TextEncoder().encode(s.key+'\n'+s.raw);const hash=await cryptoProvider.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');}

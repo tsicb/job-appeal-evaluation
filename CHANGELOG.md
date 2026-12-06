@@ -354,3 +354,8 @@
 - Private GASの非デプロイ候補ブランチにv3.12.0（案内タブ・営業メモタブの新規A/B生成、F任意メモ取得、2MB上限・旧帳票互換）実装、無GAS試験220 PASS。既存Version21・本番ソース・manifest・Properties・既存帳票不変。詳細はprivate GAS側HANDOVER参照。
 - 公開側candidate/ab-workflow head 1ee0d7c010e2c4b494e1f2731ff7f21027724725：B通信のGAS_VERSIONSを3.11.0/3.12.0両対応、案内gid付き成功応答・新版認証の試験2件を追加。CI47677834739成功、手渡し32、B64/26/36、F52/55/22（計287）。mainの本番コード・既存帳票リンクは未変更。Fの営業メモ能力指定・UIは5.1a/bから維持。
 - 次は第5.3：隔離QA実Sheets A/B各1件・旧QA再利用、案内/メモ/復元/再分析/URLの実機検証、A/B同一タブ・新Fの実ブラウザ確認。候補の通常入口反映と本番GAS更新は5.4で別途承認。実案件/秘密値非登録。
+
+## 2026-12-07：F発展 第5.3c工程・隔離ブラウザ検証
+- Private GAS v3.12の隔離実Sheets検証は利用者ログ4件すべてpass、代表B帳票の案内/営業メモ目視も合格（private側記録6472e98）。実帳票追加生成不要。旧Version21、本番コード不変。
+- 公開候補branch candidate/ab-workflowに Playwrightの実ブラウザ試験を追加（tests/ab-f-real-browser.test.cjs）、head 17d590b6e1c60a1f3bce1b05f75717654f253d2a。checkoutの実ソースを各新規ブラウザcontextで正規origin相当へroute.fulfill、全外部通信abort、GAS応答/Gemini遷移先を合成。実アカウント/キー/実案件/本番GAS操作なし。Chromium/Firefox各9シナリオ：同一タブ・14項目長文・保存済み選択/取消・未確定・期限切れ・入口A/B・F4モード・メモ除外/TXT・認証再試行・Clipboard/ポップアップ正常または明示代替・拒否。実Gemini貼付/実行は含めない。
+- 初回CI47680158819は既存287試験成功、browser installでubuntu26.04-x64非対応のため停止。ubuntu-24.04固定（アプリコード無変更）でrun47680234331、既存回帰test job146179335024成功、browser job146179335394は確認時install中。実ブラウザ試験結果は未確定であり合格と扱わない。次は当該runのログ取得・失敗時限定修正、両ブラウザ合格後に5.4の承認付き反映へ。mainの実行コード不変。実通信/営業試用は本番互換反映後に別途確認。

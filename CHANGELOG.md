@@ -359,3 +359,7 @@
 - Private GAS v3.12の隔離実Sheets検証は利用者ログ4件すべてpass、代表B帳票の案内/営業メモ目視も合格（private側記録6472e98）。実帳票追加生成不要。旧Version21、本番コード不変。
 - 公開候補branch candidate/ab-workflowに Playwrightの実ブラウザ試験を追加（tests/ab-f-real-browser.test.cjs）、head 17d590b6e1c60a1f3bce1b05f75717654f253d2a。checkoutの実ソースを各新規ブラウザcontextで正規origin相当へroute.fulfill、全外部通信abort、GAS応答/Gemini遷移先を合成。実アカウント/キー/実案件/本番GAS操作なし。Chromium/Firefox各9シナリオ：同一タブ・14項目長文・保存済み選択/取消・未確定・期限切れ・入口A/B・F4モード・メモ除外/TXT・認証再試行・Clipboard/ポップアップ正常または明示代替・拒否。実Gemini貼付/実行は含めない。
 - 初回CI47680158819は既存287試験成功、browser installでubuntu26.04-x64非対応のため停止。ubuntu-24.04固定（アプリコード無変更）でrun47680234331、既存回帰test job146179335024成功、browser job146179335394は確認時install中。実ブラウザ試験結果は未確定であり合格と扱わない。次は当該runのログ取得・失敗時限定修正、両ブラウザ合格後に5.4の承認付き反映へ。mainの実行コード不変。実通信/営業試用は本番互換反映後に別途確認。
+
+### 第5.3c追記：実ブラウザ初回合格とコピー順序の限定調整
+- run47680234331、head17d590b6、real-browser job146179335394 success。Chromium 9/9、Firefox 9/9。Chromiumは実Clipboard本文一致・Gemini固定宛先とopener切断を確認。Firefoxは手動コピーへの明示的代替が成立（1クリックの自動コピー成功ではない）。旧クライアント・期限切れ・未確定・14項目同一タブ往復・F4方式・メモ除外/TXT・狭幅・認証再試行も合格。全外部通信を遮断した合成通信・headlessでの結果。
+- Firefoxの通常操作改善のため、候補branchのみ70eb857fでClipboard.writeText開始→同期空タブ確保→copy成功後固定宛先の順へ変更。run47680452211でChromium9件とFirefox通常コピー/固定遷移が成功、ただしFirefox強制拒否時の未処理Promise拒否QA deniedで最終試験失敗。06eca5cb61c85e3ecdbf5009f305aedb02b39484でpopup前にPromise拒否ハンドラ接続（boolean化）して補正。再回帰287件成功、run47680587255の実ブラウザ結果は確認時未確定。次は同runの最終結果を確認。合格前に統合・本番反映しない。main/本番GAS無変更。正常コピーと拒否時の手動操作の両立を確認し、ブラウザ仕様差のため実利用環境での成功保証はしない。

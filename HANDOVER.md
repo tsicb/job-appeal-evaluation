@@ -1,6 +1,6 @@
 # 開発引き継ぎ
 
-> 最新の本番状態：App v5.29.0 / F v1.1 / GAS v3.12.0・Version22（管理者報告）。第5.4完了、第6営業試用・保存版22独立AUDIT待ち。詳細は末尾の2026-12-07記録を優先。
+> 最新の本番状態：App v5.29.0 / F v1.1 / GAS v3.12.0・Version22（管理者報告）。第5.4完了、保存版22独立AUDIT合格・保守基準22、第6.2営業試用。詳細は末尾の2026-12-07記録を優先。
 
 更新日：2026-12-07（JST）
 
@@ -408,5 +408,9 @@ v4.1は営業価値を上位目的に、対象法人・関連職種の確認、�
 ## 2026-12-07：第5.4c〜e 本番反映完了（営業試用へ）
 - 管理者報告：公開App v5.29.0の5項目（版表示、A/Bボタン、同一タブ切替、旧本番帳票からF自動復元、新思考方式）正常。旧GASとの実利用互換確認。
 - GAS PRECHECK run 47683567331 / job 146189950857、SYNC run 47684020960 / job 146191384036。対象main bad05b632b2074f241ec948747160cbadf4be13a、基準e2a85a1 / 保存版21。両方220試験合格。PRECHECK_ONLY_NO_WRITE、承認付きSYNCは直前再照合・独立読戻し後 VERIFIED_SOURCE_WRITE_NO_DEPLOY。HEADは新正本Code EXACT、保存版21は旧基準Code EXACT、manifest FORMAT_ONLY、各2ファイル・余分なし。
-- 管理者が既存WebアプリをVersion22へ更新、URL・実行ユーザー・アクセス権限維持を報告。getWebAppStatus（HEAD）success=true、app_version=3.12.0、web_app_enabled/access_key_configured=true、ruleset=2026-08-04-v1、table=1.1、policy=2026-08-31-v5、final=3.2。公開App5.29.0/F1.1と組み合わせて稼働する構成。本番HTTPによる新版確認、Version22の独立ソース照合、定期整理の新版HEAD実行確認は未実施。
+- 管理者が既存WebアプリをVersion22へ更新、Version22番号とHEAD状態ログを報告（URL・実行ユーザー・アクセス権限の独立確認は未実施）。getWebAppStatus（HEAD）success=true、app_version=3.12.0、web_app_enabled/access_key_configured=true、ruleset=2026-08-04-v1、table=1.1、policy=2026-08-31-v5、final=3.2。公開App5.29.0/F1.1と組み合わせて稼働する構成。本番HTTPによる新版確認、Version22の独立ソース照合、定期整理の新版HEAD実行確認は未実施。
 - 次は第6工程：通常案件で新規A/B生成・案内gid・営業メモ（入力・Fへの取得/除外）・旧帳票互換・再分析・実Geminiの営業価値を確認。追加の隔離QAや専用の本番試験帳票は不要。保存版22の読取専用AUDITを行い、HEAD/22と正本が一致後に同期ガードの固定基準を22へ更新する（それまでは21）。旧21はWebアプリ切戻し先、HEADで動く定期処理は別。既存帳票一括移行なし、追加SYNC/デプロイ不要、実案件・秘密値を登録しない。
+
+## 2026-12-07：第6.1 保守基準確定
+- 保存版22の読取専用AUDITでHEADと保存版22のCode EXACT、manifest FORMAT_ONLY、余分なファイルなし、13試験合格。GAS側の固定同期基準を22へ更新（本番実行コード不変）。
+- 管理者報告はHEAD状態ログ・Version22番号。実デプロイURL/実行権限の独立確認と新版実HTTP・実AI・新規本番帳票は未確認。次は第6.2の通常営業試用。追加のSYNC/デプロイ・専用試験帳票は不要。

@@ -250,5 +250,9 @@ GAS request2.0のinput.execution_metadataは送信時のApp・搭載プロンプ
 - 次は5.4c。利用者は通常のPagesを更新しApp5.29.0/A・Bボタン、過去の本番帳票のFリンク（隔離QA帳票は不可）から自動復元を確認。旧GASでは営業メモ未対応表示と除外同意で続行可能。新規帳票生成/実AI実行不要。確認後、private側の固定main SHAで手動GAS guarded source SYNC / PRECHECK（read only）を行う。GitHub接続にはworkflow dispatch機能なし。PRECHECK結果を共有、READY_FOR_APPROVED_SYNC等を確認して別途承認SYNC、既存デプロイ版更新。今回GASの実同期・デプロイ、Properties/トリガー/既存Sheets操作なし。案内/営業メモ新設はGAS更新後の新規帳票のみ。実案件/秘密値非登録。
 
 ## 2026-12-07：本番反映 v5.29.0 / F v1.1 / GAS v3.12.0・Version22
-- 公開アプリの実利用5項目正常（管理者報告）。GAS PRECHECK 47683567331、SYNC 47684020960 とも220試験合格。同期後HEAD/旧保存版21の独立ソース照合合格。管理者が既存デプロイをVersion22へ更新、HEADの状態確認も合格。既存URL・設定維持。
+- 公開アプリの実利用5項目正常（管理者報告）。GAS PRECHECK 47683567331、SYNC 47684020960 とも220試験合格。同期後HEAD/旧保存版21の独立ソース照合合格。管理者が既存デプロイをVersion22へ更新、HEADの状態確認も合格。既存URL・設定維持を前提とする更新（独立確認は未実施）。
 - 新規A/B帳票の案内・営業メモ、F任意メモ取得を本番適用。旧帳票一括移行なし。次は通常営業試用・保存版22 AUDIT後の保守基準更新。新版実HTTP・実AI・新規本番帳票は未確認。
+
+## 2026-12-07：第6.1 保守基準確定
+- 保存版22の読取専用AUDITでHEADと保存版22のCode EXACT、manifest FORMAT_ONLY、余分なファイルなし、13試験合格。GAS側の固定同期基準を22へ更新（本番実行コード不変）。
+- 管理者報告はHEAD状態ログ・Version22番号。実デプロイURL/実行権限の独立確認と新版実HTTP・実AI・新規本番帳票は未確認。次は第6.2の通常営業試用。追加のSYNC/デプロイ・専用試験帳票は不要。

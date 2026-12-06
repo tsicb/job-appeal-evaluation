@@ -19,7 +19,7 @@ jobs:
       - run: node tests/b-response.test.cjs && node tests/b-app.test.cjs && node tests/b-transport.test.cjs
       - run: node tests/followup-ui.test.cjs && node tests/followup-modes.test.cjs && node tests/followup-preview.test.cjs
   real-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4

@@ -6,6 +6,9 @@ on:
       - 'followup.html'
       - 'followup.js'
       - 'followup-modes.js'
+      - 'followup-preview.html'
+      - 'followup-preview-page.js'
+      - 'tests/followup-preview.test.cjs'
       - 'lab/followup-analysis-v1.1-candidate.md'
       - 'tests/followup-modes.test.cjs'
       - 'b-response.js'
@@ -30,3 +33,4 @@ jobs:
       - run: node --check followup.js && node --check followup-page.js
       - run: node tests/followup-ui.test.cjs
       - run: node --check followup-modes.js && node tests/followup-modes.test.cjs
+      - run: node --check followup-preview-page.js && node tests/followup-preview.test.cjs

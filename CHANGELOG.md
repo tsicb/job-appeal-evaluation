@@ -377,3 +377,7 @@
 - 承認対象はPages公開のみ。release/f-v1.1 7f1a2742の検証済み22ファイルを最新main80071c3へ適用、反映commit ba79134a695c9b892707f1c44bd686bf05c420ec。forceなし、従前docs保持。App5.29.0/F1.1、A/B同一タブ、4思考方式、自動読取、コピー導線、GAS3.11.0/3.12.0両対応。既存URL・保存キー・既存帳票リンク維持。旧公開版の復旧基準80071c3（実行コードv5.28.0）、既存GAS保存版21。
 - Pages run47682299641 build/deploy/report-build-status全success。main CI47682300377 test job146185934287 287 PASS、browser job146185934113 Chromium10/10 Firefox10/10、B CI47682300444/F CI47682300375 success。ネット遮断合成通信での旧GAS互換確認。公開URLの直接取得は利用可能なネットワークで失敗し、配信実体の独立照合/実利用者のHTTP確認未実施。デプロイ成功を実通信成功と混同しない。
 - 次は5.4c。利用者は通常のPagesを更新しApp5.29.0/A・Bボタン、過去の本番帳票のFリンク（隔離QA帳票は不可）から自動復元を確認。旧GASでは営業メモ未対応表示と除外同意で続行可能。新規帳票生成/実AI実行不要。確認後、private側の固定main SHAで手動GAS guarded source SYNC / PRECHECK（read only）を行う。GitHub接続にはworkflow dispatch機能なし。PRECHECK結果を共有、READY_FOR_APPROVED_SYNC等を確認して別途承認SYNC、既存デプロイ版更新。今回GASの実同期・デプロイ、Properties/トリガー/既存Sheets操作なし。案内/営業メモ新設はGAS更新後の新規帳票のみ。実案件/秘密値非登録。
+
+## 2026-12-07：本番反映 v5.29.0 / F v1.1 / GAS v3.12.0・Version22
+- 公開アプリの実利用5項目正常（管理者報告）。GAS PRECHECK 47683567331、SYNC 47684020960 とも220試験合格。同期後HEAD/旧保存版21の独立ソース照合合格。管理者が既存デプロイをVersion22へ更新、HEADの状態確認も合格。既存URL・設定維持。
+- 新規A/B帳票の案内・営業メモ、F任意メモ取得を本番適用。旧帳票一括移行なし。次は通常営業試用・保存版22 AUDIT後の保守基準更新。新版実HTTP・実AI・新規本番帳票は未確認。

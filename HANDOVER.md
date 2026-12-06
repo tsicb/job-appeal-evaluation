@@ -1,6 +1,8 @@
 # 開発引き継ぎ
 
-更新日：2026-12-01（JST）
+> 最新の本番状態：App v5.29.0 / F v1.1 / GAS v3.12.0・Version22（管理者報告）。第5.4完了、第6営業試用・保存版22独立AUDIT待ち。詳細は末尾の2026-12-07記録を優先。
+
+更新日：2026-12-07（JST）
 
 ## 現在地
 
@@ -402,3 +404,9 @@ v4.1は営業価値を上位目的に、対象法人・関連職種の確認、�
 - 承認対象はPages公開のみ。release/f-v1.1 7f1a2742の検証済み22ファイルを最新main80071c3へ適用、反映commit ba79134a695c9b892707f1c44bd686bf05c420ec。forceなし、従前docs保持。App5.29.0/F1.1、A/B同一タブ、4思考方式、自動読取、コピー導線、GAS3.11.0/3.12.0両対応。既存URL・保存キー・既存帳票リンク維持。旧公開版の復旧基準80071c3（実行コードv5.28.0）、既存GAS保存版21。
 - Pages run47682299641 build/deploy/report-build-status全success。main CI47682300377 test job146185934287 287 PASS、browser job146185934113 Chromium10/10 Firefox10/10、B CI47682300444/F CI47682300375 success。ネット遮断合成通信での旧GAS互換確認。公開URLの直接取得は利用可能なネットワークで失敗し、配信実体の独立照合/実利用者のHTTP確認未実施。デプロイ成功を実通信成功と混同しない。
 - 次は5.4c。利用者は通常のPagesを更新しApp5.29.0/A・Bボタン、過去の本番帳票のFリンク（隔離QA帳票は不可）から自動復元を確認。旧GASでは営業メモ未対応表示と除外同意で続行可能。新規帳票生成/実AI実行不要。確認後、private側の固定main SHAで手動GAS guarded source SYNC / PRECHECK（read only）を行う。GitHub接続にはworkflow dispatch機能なし。PRECHECK結果を共有、READY_FOR_APPROVED_SYNC等を確認して別途承認SYNC、既存デプロイ版更新。今回GASの実同期・デプロイ、Properties/トリガー/既存Sheets操作なし。案内/営業メモ新設はGAS更新後の新規帳票のみ。実案件/秘密値非登録。
+
+## 2026-12-07：第5.4c〜e 本番反映完了（営業試用へ）
+- 管理者報告：公開App v5.29.0の5項目（版表示、A/Bボタン、同一タブ切替、旧本番帳票からF自動復元、新思考方式）正常。旧GASとの実利用互換確認。
+- GAS PRECHECK run 47683567331 / job 146189950857、SYNC run 47684020960 / job 146191384036。対象main bad05b632b2074f241ec948747160cbadf4be13a、基準e2a85a1 / 保存版21。両方220試験合格。PRECHECK_ONLY_NO_WRITE、承認付きSYNCは直前再照合・独立読戻し後 VERIFIED_SOURCE_WRITE_NO_DEPLOY。HEADは新正本Code EXACT、保存版21は旧基準Code EXACT、manifest FORMAT_ONLY、各2ファイル・余分なし。
+- 管理者が既存WebアプリをVersion22へ更新、URL・実行ユーザー・アクセス権限維持を報告。getWebAppStatus（HEAD）success=true、app_version=3.12.0、web_app_enabled/access_key_configured=true、ruleset=2026-08-04-v1、table=1.1、policy=2026-08-31-v5、final=3.2。公開App5.29.0/F1.1と組み合わせて稼働する構成。本番HTTPによる新版確認、Version22の独立ソース照合、定期整理の新版HEAD実行確認は未実施。
+- 次は第6工程：通常案件で新規A/B生成・案内gid・営業メモ（入力・Fへの取得/除外）・旧帳票互換・再分析・実Geminiの営業価値を確認。追加の隔離QAや専用の本番試験帳票は不要。保存版22の読取専用AUDITを行い、HEAD/22と正本が一致後に同期ガードの固定基準を22へ更新する（それまでは21）。旧21はWebアプリ切戻し先、HEADで動く定期処理は別。既存帳票一括移行なし、追加SYNC/デプロイ不要、実案件・秘密値を登録しない。

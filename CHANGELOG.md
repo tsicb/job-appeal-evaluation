@@ -363,3 +363,7 @@
 ### 第5.3c追記：実ブラウザ初回合格とコピー順序の限定調整
 - run47680234331、head17d590b6、real-browser job146179335394 success。Chromium 9/9、Firefox 9/9。Chromiumは実Clipboard本文一致・Gemini固定宛先とopener切断を確認。Firefoxは手動コピーへの明示的代替が成立（1クリックの自動コピー成功ではない）。旧クライアント・期限切れ・未確定・14項目同一タブ往復・F4方式・メモ除外/TXT・狭幅・認証再試行も合格。全外部通信を遮断した合成通信・headlessでの結果。
 - Firefoxの通常操作改善のため、候補branchのみ70eb857fでClipboard.writeText開始→同期空タブ確保→copy成功後固定宛先の順へ変更。run47680452211でChromium9件とFirefox通常コピー/固定遷移が成功、ただしFirefox強制拒否時の未処理Promise拒否QA deniedで最終試験失敗。06eca5cb61c85e3ecdbf5009f305aedb02b39484でpopup前にPromise拒否ハンドラ接続（boolean化）して補正。再回帰287件成功、run47680587255の実ブラウザ結果は確認時未確定。次は同runの最終結果を確認。合格前に統合・本番反映しない。main/本番GAS無変更。正常コピーと拒否時の手動操作の両立を確認し、ブラウザ仕様差のため実利用環境での成功保証はしない。
+
+### 第5.3c完了：両ブラウザ・拒否時も合格
+- 最終候補06eca5cb61c85e3ecdbf5009f305aedb02b39484、CI run47680587255、test job146180456444 success（287回帰）、real-browser job146180456714 success（Chromium9/9、Firefox9/9、合計18）。両方で通常コピー＋固定Gemini代替宛先への新規タブ遷移・opener切断成功、強制Clipboard拒否時も明示手動コピー・Gemini遷移なし・未処理エラーなし。Firefox通常操作改善を採用。初回環境失敗と中間拒否時エラーを修正済み。合成応答/遮断環境・headlessの検証。Firefox実機の許可設定による違い、実GAS HTTP・実Gemini/通常業務は未検証。
+- 第5.3工程完了。次は5.4本番反映準備（公開側のcandidate/ab-workflowをmainの最新追記保持で統合する候補差分、通常followup.htmlへの新F入口採用、テスト/ガードの統合、旧3.11/新3.12互換の公開側先行順序、private GAS候補の固定・Version21を基準に読取PRECHECK、個別承認後SYNC・既存Webアプリの版更新）。通常入口・本番GAS・既存帳票への今回の変更なし。候補を本番へ未反映。実環境での最終確認は承認された反映後に最小回数で実施。

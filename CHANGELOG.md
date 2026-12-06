@@ -367,3 +367,8 @@
 ### 第5.3c完了：両ブラウザ・拒否時も合格
 - 最終候補06eca5cb61c85e3ecdbf5009f305aedb02b39484、CI run47680587255、test job146180456444 success（287回帰）、real-browser job146180456714 success（Chromium9/9、Firefox9/9、合計18）。両方で通常コピー＋固定Gemini代替宛先への新規タブ遷移・opener切断成功、強制Clipboard拒否時も明示手動コピー・Gemini遷移なし・未処理エラーなし。Firefox通常操作改善を採用。初回環境失敗と中間拒否時エラーを修正済み。合成応答/遮断環境・headlessの検証。Firefox実機の許可設定による違い、実GAS HTTP・実Gemini/通常業務は未検証。
 - 第5.3工程完了。次は5.4本番反映準備（公開側のcandidate/ab-workflowをmainの最新追記保持で統合する候補差分、通常followup.htmlへの新F入口採用、テスト/ガードの統合、旧3.11/新3.12互換の公開側先行順序、private GAS候補の固定・Version21を基準に読取PRECHECK、個別承認後SYNC・既存Webアプリの版更新）。通常入口・本番GAS・既存帳票への今回の変更なし。候補を本番へ未反映。実環境での最終確認は承認された反映後に最小回数で実施。
+
+## 2026-12-07：F発展 第5.4a工程・統合版と同期対象確定
+- release/f-v1.1（7f1a2742a8a9068355b2fad1418d017d7d58bf24）を最新main4fc2bdbから作成し、合格済み候補06eca5cのA/B切替・保存保護・GAS 3.11/3.12互換・F思考/コピー制御を統合。App5.29.0、Aの調査4.1/分析6.2と既存保存キー・B入力/応答契約維持。既存followup.htmlをF1.1入口へ、followup-preview.htmlは同一内容の互換入口。固定lab/followup-analysis-v1.1.mdは候補と見出しのみ差、v1.0/v1.1候補の履歴を残し、旧UI回帰はtests/fixturesへ。既存リンク・GAS URL無変更。mainのPages実行コードは未変更。
+- 統合版CI47681595195 test job146183667743 287 PASS、real-browser job146183668038 Chromium10/10 Firefox10/10（正規F入口＋preview別名を含む）、両方Clipboard＋固定代替Gemini遷移成功。ネット遮断・合成データ。Private GAS mainに合格済みv3.12.0ソースを正本化（実GAS同期ではない）、無GAS回帰220 PASS、guarded-syncに案内メモ試験追加。保存版21基準/manifest/認証・Properties・トリガー不変。実GAS未同期・未デプロイ。
+- 次は5.4b：公開アプリ先行反映の承認後、releaseの検証済み22ファイルを最新mainへ適用（本追記含め履歴保持、既存mainの上書き/force不可）、CI/Pages反映と旧GAS互換を確認。次にprivateの固定main SHAで既存手動PRECHECK（読取のみ）。PASS確認後に別途承認SYNC、同じ既存Webアプリの保存版更新。旧版21と公開5.28.0を復旧基準とし、既存帳票一括移行なし。実HTTP/実AI/営業試用は本番反映後の確認。実案件/秘密値非登録。

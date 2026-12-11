@@ -22,20 +22,43 @@ function update(){
  $('reloadReport').hidden=!has||busy||!active;$('reloadReport').disabled=copyBusy;
  $('reportSummary').hidden=!has;$('thinking').hidden=!has;$('output').hidden=!has;
  $('modeReport').disabled=!items.length;$('freePanel').hidden=mode!=='free';$('supplementPanel').hidden=mode==='free';$('reportPanel').hidden=mode!=='report';$('lensPanel').hidden=mode!=='lens';
- $('selectedMode').textContent=mode==='report'?'｜'+(items.find(x=>x.id===selection())?.label||'項目未選択'):mode==='lens'?'｜'+(M.LENSES.find(x=>x.id===selection())?.label||'切り口未選択'):'';
  const ok=!!ready();for(const id of ['start','copyPrompt','downloadPrompt'])$(id).disabled=!ok;
  $('outputMemo').textContent=has?(opts().useMemo?'営業メモ '+memo.count+'件を含みます。':'営業メモは含みません。'):'';
 }
 function invalidate(){revision++;$('preview').value='';$('previewDetails').hidden=true;$('previewDetails').open=false;status('outputStatus','');update();}
 function setMode(next){mode=next;for(const [k,id] of Object.entries(modeIds))$(id).checked=k===mode;invalidate();}
-function fillSelect(id,entries){const e=$(id);e.textContent='';const first=document.createElement('option');first.value='';first.textContent='選択してください';e.appendChild(first);for(const x of entries){const o=document.createElement('option');o.value=x.id;o.textContent=x.label;e.appendChild(o);}e.value='';}
-function fillItems(keep=''){const visible=$('showAll').checked?items:['strength','proposal'].flatMap(k=>items.filter(x=>x.group===k).slice(0,5));fillSelect('reportChoice',visible.map(x=>({...x,label:(x.group==='strength'?'強み｜':'提案｜')+x.label})));if(visible.some(x=>x.id===keep))$('reportChoice').value=keep;$('allLabel').hidden=items.length===visible.length&&!$('showAll').checked;}
+const lensDescriptions=Object.freeze({discover:'前回の分析では十分に発見できていない価値を探す。',structure:'なぜその企業ならではの強みが生まれるのか。',audience:'異なるターゲットや転職先との比較から考える。',barrier:'求職者が感じる不安や意思決定の障壁を探る。',fixed:'募集条件を変えずに採用力を高める方法を考える。',meeting:'次に何を聞き、どのような提案につなげるか。'});
+function addChoice(container,id,x,description=''){
+ const label=document.createElement('label');label.className='choice-item';
+ const radio=document.createElement('input');radio.type='radio';radio.name=id+'-candidate';radio.value=x.id;radio.checked=$(id).value===x.id;
+ const body=document.createElement('span'),title=document.createElement('strong');title.textContent=x.label;body.appendChild(title);
+ if(description){const detail=document.createElement('small');detail.textContent=description;body.appendChild(detail);}
+ radio.addEventListener('change',()=>{if(radio.checked){$(id).value=x.id;invalidate();}});
+ label.appendChild(radio);label.appendChild(body);container.appendChild(label);
+}
+function fillLenses(keep=''){
+ const root=$('lensChoices');root.textContent='';$('lensChoice').value=M.LENSES.some(x=>x.id===keep)?keep:'';
+ for(const x of M.LENSES)addChoice(root,'lensChoice',x,lensDescriptions[x.id]);
+}
+function fillItems(keep=''){
+ const root=$('reportChoices'),expanded=$('showAll').checked,valid=items.some(x=>x.id===keep);
+ root.textContent='';$('reportChoice').value=valid?keep:'';
+ let defaultCount=0;
+ for(const [group,title] of [['strength','企業の強み'],['proposal','重点提案']]){
+  const groupItems=items.filter(x=>x.group===group);if(!groupItems.length)continue;
+  const top=groupItems.slice(0,5);defaultCount+=top.length;
+  const visible=expanded?groupItems:groupItems.filter(x=>top.includes(x)||x.id===keep);
+  const h=document.createElement('div');h.className='choice-heading';h.textContent=title;root.appendChild(h);
+  for(const x of visible)addChoice(root,'reportChoice',x);
+ }
+ $('allLabel').hidden=items.length===defaultCount;
+}
 function clearData(){
- raw=null;memo=null;items=[];$('useMemo').checked=false;$('ackMemo').checked=false;$('memoPanel').hidden=true;$('memoWarning').hidden=true;$('memoEntries').textContent='';$('memoDetails').open=false;$('reportDetails').open=false;$('showAll').checked=false;fillItems();$('lensChoice').value='';
+ raw=null;memo=null;items=[];$('useMemo').checked=false;$('ackMemo').checked=false;$('memoPanel').hidden=true;$('memoWarning').hidden=true;$('memoEntries').textContent='';$('memoDetails').open=false;$('reportDetails').open=false;$('showAll').checked=false;fillItems();fillLenses();
  for(const id of ['company','job','location','analysisRoute','countStrength','countPriority','countMemo','detailsCount','warnings','memoMessage'])$(id).textContent='';
  invalidate();
 }
-function clearConsultation(){for(const id of ['question','supplement','extra'])$(id).value='';$('allowWeb').checked=true;$('advanced').open=false;$('extraDetails').open=false;setMode('auto');}
+function clearConsultation(){for(const id of ['question','supplement','extra'])$(id).value='';$('allowWeb').checked=true;$('extraDetails').open=false;setMode('auto');}
 function hasDraft(){return ['question','supplement','extra'].some(id=>$(id).value.trim());}
 function dispose(){const p=pending;if(!p)return;pending=null;clearTimeout(p.timer);p.frameElement.remove();update();}
 function failRead(message,tone='error'){dispose();clearData();status('readStatus',message,tone);update();}
@@ -99,7 +122,7 @@ $('applyLink').onclick=()=>{if(!active||pending||copyBusy)return;let next;try{ne
 $('changeKey').onclick=()=>{connectionOpen=true;update();$('key').focus();};
 $('loadReport').onclick=load;$('reloadReport').onclick=load;$('cancelRead').onclick=()=>failRead('読み取り待ちを中止しました。サーバー側の読み取り自体は終了する場合があります。','');
 $('start').onclick=()=>copy(true);$('copyPrompt').onclick=()=>copy(false);$('downloadPrompt').onclick=download;
-fillSelect('lensChoice',M.LENSES);
+fillLenses();
 if(window.top!==window||location.origin!==F.ORIGIN){active=false;status('readStatus','正規のページをトップレベルで開いてください。','error');update();return;}
 if(location.search){const original=location.href;try{history.replaceState(null,'',location.pathname);}catch{active=false;status('readStatus','URLを安全に初期化できませんでした。','error');update();return;}try{target=parse(original);}catch(e){status('readStatus',e.message,'error');}}
 try{const key=F.storedKey(window.localStorage);if(key){$('key').value=key;$('keyState').textContent='通常分析Aの保存済みキーを使用します。';}}catch{}

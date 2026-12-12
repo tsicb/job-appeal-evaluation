@@ -1,7 +1,7 @@
 name: A/B/F workflow tests (no GAS access)
 on:
   push:
-    branches: ['candidate/ab-workflow', 'release/f-v1.1', 'candidate/f-ui-5291', main]
+    branches: ['candidate/ab-workflow', 'release/f-v1.1', 'candidate/f-ui-5291', 'candidate/b-human-view', main]
     paths:
       - 'index.html'
       - 'analysis.html'

@@ -2,6 +2,15 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<script>
+// Forward only a report link. Keep the token out of the second HTTP request.
+if(window.top===window && location.origin==='https://tsicb.github.io' &&
+   (new URLSearchParams(location.search).has('resume')||new URLSearchParams(location.search).has('token'))){
+  const original=location.href;
+  history.replaceState(null,'',location.pathname);
+  location.replace('./index.html?unified=1#b-resume='+encodeURIComponent(original));
+}
+</script>
 <title>B｜企業強み集中型・一括分析</title>
 <link rel="stylesheet" href="b-page.css">
 <script defer src="b-response.js"></script><script defer src="b-app.js"></script><script defer src="followup.js"></script><script defer src="b-transport.js"></script><script defer src="./mode-handoff.js"></script><script defer src="b-page.js"></script>

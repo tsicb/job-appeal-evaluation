@@ -10,7 +10,7 @@ p.on('pageerror',e=>{errors.push(e.message);console.log(e)});
 p.setDefaultTimeout(3000);
 await p.route('**/*',route=>{
  const u=new URL(route.request().url()),path=u.pathname.slice(1);
- if(u.host==='test.local'&&['index.html','b-response.js','b-app.js','mode-handoff.js','mode-handoff.css','ab-unified.js','b-transport.js','followup.js','lab/one-pass-json-strength-v0.2.md'].includes(path)&&fs.existsSync(path))return route.fulfill({path});
+ if(u.host==='test.local'&&['index.html','b-response.js','b-app.js','mode-handoff.js','mode-handoff.css','ab-unified.js','ab-resume.js','b-transport.js','followup.js','lab/one-pass-json-strength-v0.2.md'].includes(path)&&fs.existsSync(path))return route.fulfill({path});
  if(u.host!=='test.local') external.push(u.host);
  return route.abort();
 });

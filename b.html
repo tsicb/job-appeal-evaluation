@@ -9,6 +9,8 @@ if(window.top===window && location.origin==='https://tsicb.github.io' &&
   const original=location.href;
   history.replaceState(null,'',location.pathname);
   location.replace('./index.html?unified=1#b-resume='+encodeURIComponent(original));
+}else if(window.top===window&&!location.search){
+  location.replace('./index.html#mode-b');
 }
 </script>
 <title>B｜企業強み集中型・一括分析</title>

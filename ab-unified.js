@@ -1,5 +1,5 @@
-/* Isolated preview. Loaded only by index.html?unified=1. */
-window.startUnifiedPreview = function (entry) {
+/* Shared form and route-specific analysis state. */
+window.startUnifiedAnalysis = function (entry) {
   'use strict';
   const H = ModeHandoff, B = BApp;
   const q = selector => document.querySelector(selector);
@@ -17,7 +17,7 @@ window.startUnifiedPreview = function (entry) {
   let busy = false, snapshot = null, fixedA = false;
   const style = document.createElement('style');
   style.textContent = `
-    .utilityLink,.notice,#helpBtn,.ab-preview [hidden],
+    .ab-unified [hidden],
     .ab-b .stageCard,.ab-b .stagebar,.ab-b #nextActionBar,.ab-b #returnGuide{display:none!important}
     .ab-modes{margin-bottom:6px}
     .ab-modes button[aria-current=page]:disabled{opacity:1}
@@ -42,9 +42,9 @@ window.startUnifiedPreview = function (entry) {
     @media(max-width:620px){.ab-box .pairGrid{grid-template-columns:1fr}}
   `;
   document.head.append(style);
-  document.body.classList.add('ab-preview');
+  document.body.classList.add('ab-unified');
   q('.ab-modes').insertAdjacentHTML('afterend',`
-    <div class="ab-info"><strong>統合版の確認用</strong>
+    <div class="ab-info"><strong>分析方式</strong>
       <span id="abReason" role="status"></span>
       <button class="btn secondary" id="abCancel" hidden>分析を取り消して入力に戻る</button>
     </div>`);
@@ -110,7 +110,12 @@ window.startUnifiedPreview = function (entry) {
   load();
   initWorkflowNavigation();
   fixedA=H.aProgress(state())||H.aBusy(state())||stored.abFixedA===true;
-  if(fixedA) mode='A';
+  const preferred=location.hash==='#mode-b'?'B':location.hash==='#mode-a'?'A':'';
+  if(preferred){
+    if(!fixedA)mode=preferred;
+    history.replaceState(null,'',location.pathname);
+  }
+  if(fixedA)mode='A';
   let preferences=currentSettings();
   for(const k of settingKeys){
     if(Array.from(el[k].options).some(o=>o.value===stored.abDefaults?.[k]))preferences[k]=stored.abDefaults[k];
@@ -126,7 +131,7 @@ window.startUnifiedPreview = function (entry) {
     node.className=required?'required':'optional';
     node.textContent=label;
   };
-  q('.footer').textContent='確認用の入力は通常版と別にこのブラウザへ保存します。Bのプロンプトと回答は再読み込みで消えます。';
+
   q('.brand .desc').textContent='同じ案件情報から分析方式を選べます。接続設定はA・B共通です。帳票は選んだ方式で作成します。';
   document.querySelectorAll('.inputCard .sectionBadge').forEach((n,i)=>n.textContent=String(i+1));
   // A and B use the same authenticated endpoint. Only the sending contracts differ.
@@ -134,7 +139,7 @@ window.startUnifiedPreview = function (entry) {
   const key=()=>el.gasAccessKey.value.trim();
   const options={window,document,crypto,endpoint:GAS_WEB_APP_URL,F:Followup,A:B,enabled};
   let verified='', authClient=null, checked=null, attempt=null, outcome='', retryAllowed=false;
-  const receiptKey='jae_ab_preview_b_pending_v1';
+  const receiptKey='jae_ab_b_pending_v1';
   const inFlight=()=>['sending','lookup','uncertain'].includes(outcome);
   const done=()=>outcome==='success'||!!lastReportResult?.success;
   const ready=()=>enabled && verified.length>=24 && verified===key() &&
@@ -466,6 +471,7 @@ window.startUnifiedPreview = function (entry) {
   $('abResumeRead').onclick=readResume;
   $('abResumeDismiss').onclick=endResume;
   try{recoverB();}catch{status('前回の結果確認情報を読み込めません。保存先を確認してください。','error');}
-  updateConnectionUi();render();startResume(entry);
+  updateConnectionUi();updateLandingZones();render();startResume(entry);
+  if(mode==='A'&&!entry)setTimeout(maybeShowReturnGuide,450);
   if(enabled&&key().length>=24)scheduleGasConnectionVerification(500);
 };

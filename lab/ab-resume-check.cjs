@@ -1,7 +1,7 @@
 // Run from repository root with Playwright. No requests leave the browser.
-const {chromium}=require('playwright'), assert=require('node:assert/strict');
+const {chromium,firefox}=require('playwright'), assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-gpu']});
+ const browser=await (process.env.AB_BROWSER==='firefox'?firefox.launch():chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-gpu']}));
  try{
   const context=await browser.newContext({serviceWorkers:'block'});
   const errors=[],unexpected=[];
@@ -11,11 +11,11 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict');
   await context.route('**/*',route=>{
     const url=new URL(route.request().url()),file=url.pathname.replace(/^\/job-appeal-evaluation\//,'')||"index.html";
     if(url.origin+'/'===base && assets.includes(file))return route.fulfill({path:file});
-    if(!['b-page.css','favicon.png'].includes(file))unexpected.push(url.host);
+    if(url.origin+'/'!==base||!['b-page.css','favicon.png','favicon-32x32.png','apple-touch-icon.png'].includes(file))unexpected.push(url.host);
     return route.abort();
   });
   const p=await context.newPage();
-  p.setDefaultTimeout(4000);
+  p.setDefaultTimeout(10000);
   p.on('pageerror',e=>errors.push(e.message));
   let approve=true;
   p.on('dialog',d=>approve?d.accept():d.dismiss());

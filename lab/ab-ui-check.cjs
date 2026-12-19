@@ -1,13 +1,13 @@
 // From repository root: node lab/ab-ui-check.cjs (Playwright with Chromium).
 // Set CHROMIUM_PATH to use a system Chromium. Local fixtures only, no live GAS.
-const {chromium}=require('playwright'), assert=require('node:assert/strict'),fs=require('node:fs');
+const {chromium,firefox}=require('playwright'), assert=require('node:assert/strict'),fs=require('node:fs');
 (async()=>{
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-gpu']});
+const browser=await (process.env.AB_BROWSER==='firefox'?firefox.launch():chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-gpu']}));
 try{
 const p=await browser.newPage({viewport:{width:1280,height:900}});
 const errors=[],external=[];
 p.on('pageerror',e=>{errors.push(e.message);console.log(e)});
-p.setDefaultTimeout(3000);
+p.setDefaultTimeout(10000);
 await p.route('**/*',route=>{
  const u=new URL(route.request().url()),path=u.pathname.slice(1);
  if(u.host==='test.local'&&['index.html','b-response.js','b-app.js','mode-handoff.js','mode-handoff.css','ab-unified.js','ab-resume.js','b-transport.js','followup.js','lab/one-pass-json-strength-v0.2.md'].includes(path)&&fs.existsSync(path))return route.fulfill({path});
@@ -19,11 +19,20 @@ p.on('dialog',d=>accept?d.accept():d.dismiss());
 await p.addInitScript(()=>{
  Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{if(window.fail)throw Error();window.copied=s}}});
  document.execCommand=()=>!window.fail;
- localStorage.setItem('job_appeal_prompt_maker_v5_3','{"jobTitle":"preserve"}');
+ if(!localStorage.job_appeal_prompt_maker_v5_3){
+   localStorage.setItem('job_appeal_prompt_maker_v5_3',JSON.stringify({jobTitle:'preserve',caseId:'case-previous',gasAccessKey:'z'.repeat(32),researchJsonInput:'保存済み回答',jsonInput:'旧分析回答'}));
+   localStorage.setItem('jae_ab_preview_v1','{"jobTitle":"ignored"}');
+ }
 });
-await p.goto('https://test.local/index.html?unified=1');
+await p.goto('https://test.local/index.html');
 const click=id=>p.click('#'+id),fill=(id,v)=>p.fill('#'+id,v),disabled=id=>p.isDisabled('#'+id),value=id=>p.inputValue('#'+id);
 await p.waitForSelector('#abReason');
+assert.equal(await value('jobTitle'),'preserve');
+assert.equal(await value('gasAccessKey'),'z'.repeat(32));
+assert.equal(await value('researchJsonInput'),'保存済み回答');
+assert.equal(await value('jsonInput'),'旧分析回答');
+assert(await disabled('modeB'));await click('abCancel');
+assert.equal(await value('jobTitle'),'preserve');assert.equal(await value('gasAccessKey'),'z'.repeat(32));
 await fill('jobTitle','テスト職種');await fill('targetCompanyName','架空企業');await fill('jobText','架空の求人原稿です。');
 await click('noOfficialWebsite');
 await click('modeB');
@@ -54,7 +63,7 @@ await click('abCancel');assert(!await disabled('modeB'));
 await fill('researchJsonInput','random');assert(await disabled('modeB'));
 await click('abCancel');await click('modeB');await click('newCaseBtn');assert.equal(await value('comparison_focus'),'');
 await click('abPrepare');await p.waitForSelector('#abFeedback[data-error=true]');assert(!await disabled('modeA'));
-assert.equal(await p.evaluate(()=>JSON.parse(localStorage.job_appeal_prompt_maker_v5_3).jobTitle),'preserve');
+assert.equal(await p.evaluate(()=>JSON.parse(localStorage.jae_ab_preview_v1).jobTitle),'ignored');
 await p.setViewportSize({width:375,height:812});await p.waitForTimeout(300);
 assert(await p.evaluate(()=>innerWidth===document.documentElement.scrollWidth));
 await fill('targetCompanyName','テスト企業');await fill('jobTitle','テスト求人');await fill('jobUrl','https://example.org/job');
@@ -62,8 +71,10 @@ await click('modeA');await click('noOfficialWebsite');await click('copyResearchB
 await click('modeB');await click('abPrepare');await p.waitForSelector('#abReceive:visible');
 assert(await disabled('modeA'));await click('abCancel');
 await p.goto('https://test.local/index.html');
-assert.equal(await value('jobTitle'),'preserve');
-assert.equal(await p.locator('#abReason').count(),0);
+await p.waitForSelector('#abReason');
+assert.equal(await value('jobTitle'),'テスト求人');
+assert.equal(await value('gasAccessKey'),'z'.repeat(32));
+assert.equal(await p.evaluate(()=>new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size===document.querySelectorAll('[id]').length),true);
 assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log('PASS');
 }finally{await browser.close()}
 })()

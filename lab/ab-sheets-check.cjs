@@ -6,7 +6,7 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict');
   const context=await browser.newContext({serviceWorkers:'block'});
   const errors=[],unexpected=[];
   const base='https://tsicb.github.io/';
-  const assets=['index.html','b-response.js','b-app.js','mode-handoff.js','mode-handoff.css','ab-unified.js','b-transport.js','followup.js','lab/one-pass-json-strength-v0.2.md'];
+  const assets=['index.html','b-response.js','b-app.js','mode-handoff.js','mode-handoff.css','ab-unified.js','ab-resume.js','b-transport.js','followup.js','lab/one-pass-json-strength-v0.2.md'];
   await context.route('**/*',route=>{
     const url=new URL(route.request().url()),file=url.pathname.slice(1);
     if(url.origin+'/'===base && assets.includes(file))return route.fulfill({path:file});

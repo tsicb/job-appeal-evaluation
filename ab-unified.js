@@ -9,8 +9,7 @@ window.startUnifiedPreview = function () {
   let busy = false, snapshot = null, fixedA = false;
   const style = document.createElement('style');
   style.textContent = `
-    #connectionBanner,#connectionStatusChip,.settingsPrimary,#createSheetsBtn,#sheetsGate,
-    #openSheetsSettingsBtn,.utilityLink,.notice,#helpBtn,.ab-preview [hidden],
+    .utilityLink,.notice,#helpBtn,.ab-preview [hidden],
     .ab-b .stageCard,.ab-b .stagebar,.ab-b #nextActionBar,.ab-b #returnGuide{display:none!important}
     .ab-modes{margin-bottom:6px}
     .ab-modes button[aria-current=page]:disabled{opacity:1}
@@ -68,6 +67,14 @@ window.startUnifiedPreview = function () {
       <div class="ab-actions"><button class="btn primary" id="abValidate">分析結果を確認</button>
         <button class="btn secondary" id="abBack">分析を取り消して入力に戻る</button></div>
       <div class="ab-feedback" role="status" id="abResult"></div>
+      <label id="abCompanyRow" hidden><span><input type="checkbox" id="abCompany"> 入力企業と回答の企業が同一法人であることを確認しました</span></label>
+      <div class="ab-actions">
+        <button class="btn primary" id="abCreate" disabled>Google Sheetsを作成</button>
+        <button class="btn secondary" id="abConnect">共通の接続設定を開く</button>
+        <button class="btn secondary" hidden id="abLookup">同じ要求の結果を確認</button>
+        <button class="btn secondary" hidden id="abRetry">同じ要求で再送</button>
+      </div>
+      <div class="ab-feedback" role="status" id="abReport"></div>
     </article>`);
   for(const item of B.modes) $('benchmark_mode').add(new Option(item,item));
   function defaults(){
@@ -87,8 +94,6 @@ window.startUnifiedPreview = function () {
   fixedA=H.aProgress(state())||H.aBusy(state())||stored.abFixedA===true;
   if(fixedA) mode='A';
   window.abDraft=()=>({abMode:mode,abExtra:readExtra(),abFixedA:fixedA});
-  q('#workflowStep5 .sub').textContent='STEP 4の分析回答を貼り付けてください。確認用では回答検証まで行えます。';
-  q('#stage5 span').textContent='回答の確認';
   const jobNote=$('jobUrl').closest('.field').querySelector('.note');
   const intro=q('#workflowInputA .sub');
   const aIntro=intro.textContent, aNote=jobNote.textContent;
@@ -98,10 +103,144 @@ window.startUnifiedPreview = function () {
     node.textContent=label;
   };
   q('.footer').textContent='確認用の入力は通常版と別にこのブラウザへ保存します。Bのプロンプトと回答は再読み込みで消えます。';
-  q('.brand .desc').textContent='同じ案件情報から分析方式を選べます。確認用のためGoogle Sheetsへの接続・出力は行いません。';
+  q('.brand .desc').textContent='同じ案件情報から分析方式を選べます。接続設定はA・B共通です。帳票は選んだ方式で作成します。';
   document.querySelectorAll('.inputCard .sectionBadge').forEach((n,i)=>n.textContent=String(i+1));
-  function pending(){return modeResumePending||H.aBusy(state());}
-  function locked(){return busy||fixedA||!!snapshot||pending();}
+  // A and B use the same authenticated endpoint. Only the sending contracts differ.
+  const T=BTransport, enabled=T.ENABLED && window.top===window && location.origin===T.ORIGIN;
+  const key=()=>el.gasAccessKey.value.trim();
+  const options={window,document,crypto,endpoint:GAS_WEB_APP_URL,F:Followup,A:B,enabled};
+  let verified='', authClient=null, checked=null, attempt=null, outcome='', retryAllowed=false;
+  const receiptKey='jae_ab_preview_b_pending_v1';
+  const inFlight=()=>['sending','lookup','uncertain'].includes(outcome);
+  const done=()=>outcome==='success'||!!lastReportResult?.success;
+  const ready=()=>enabled && verified.length>=24 && verified===key() &&
+    el.gasWebAppUrl.value===GAS_WEB_APP_URL && gasConnectionVerification.state==='ok';
+  const validB=()=>snapshot && checked?.raw===$('abRaw').value && checked.result.ok &&
+    (checked.result.canGenerate || (checked.result.requiresCaseConfirmation && $('abCompany').checked));
+  function invalidate(){
+    clearTimeout(scheduleGasConnectionVerification.timer);
+    authClient?.close();authClient=null;verified='';
+    gasConnectionVerification={state:'unknown',message:''};
+    updateConnectionUi();syncButtons();
+  }
+  function verify({silent=false}={}){
+    if(pendingGasRequestId||['sending','lookup'].includes(outcome))return;
+    invalidate();
+    const requested=key();
+    if(!enabled || requested.length<24 || el.gasWebAppUrl.value!==GAS_WEB_APP_URL){
+      gasConnectionVerification={state:'error',message:!enabled?'正規のアプリで接続を確認してください。':'接続キーと接続先を確認してください。'};
+      updateConnectionUi();return;
+    }
+    gasConnectionVerification={state:'checking',message:''};
+    updateConnectionUi();
+    const client=T.createClient({...options,notify:r=>{
+      if(r.kind==='waiting'||client!==authClient)return;
+      client.close();authClient=null;
+      if(requested!==key()||el.gasWebAppUrl.value!==GAS_WEB_APP_URL){invalidate();return;}
+      const ok=r.kind==='authenticated';
+      verified=ok?requested:'';
+      gasConnectionVerification={state:ok?'ok':'error',message:ok?'':r.message};
+      clearSheetsGate();syncButtons();
+      if(!silent)status(ok?'A・B共通の接続を確認しました。':r.message,ok?'success':'error');
+    }});
+    authClient=client;
+    try{client.authenticate(requested);}catch{invalidate();status('接続確認を開始できませんでした。','error');}
+  }
+  function syncButtons(){
+    const sending=!!pendingGasRequestId||outcome==='sending'||outcome==='lookup';
+    el.gasAccessKey.disabled=$('clearGasSettingsBtn').disabled=sending;
+    $('verifyGasConnectionBtn').disabled=sending||!!authClient;
+    $('abCreate').disabled=!validB()||!ready()||!!attempt||busy;
+    $('abConnect').hidden=ready()||!!attempt&&!retryAllowed;
+    $('abLookup').hidden=outcome!=='uncertain';
+    $('abRetry').hidden=!retryAllowed;
+    $('abRetry').disabled=!ready();
+    $('abCompany').disabled=$('abRaw').disabled=!!attempt&&outcome!=='rejected';
+    $('abValidate').disabled=!!attempt||!snapshot||busy||!$('abRaw').value.trim();
+    $('abBack').disabled=busy||inFlight();
+    $('abBack').textContent=$('abCancel').textContent;
+    $('abPrepare').disabled=busy||!!attempt;
+    if(mode==='A'){
+      const frozen=H.aBusy(state())||done();
+      for(const id of ['researchJsonInput','jsonInput','clearResearchBtn','clearJsonBtn','validateJsonBtn','validateResearchBtn']){
+        $(id).disabled=frozen;
+      }
+      if(pendingGasRequestId||done())$('createSheetsBtn').disabled=true;
+    }
+  }
+  window.abSheets={
+    verify,invalidate,
+    allowA(result){
+      if(mode!=='A'||pendingGasRequestId||done()||!result||result!==lastValidation)return false;
+      if(!ready()){openSettingsModal('sheets');status('共通の接続設定を確認してください。','error');return false;}
+      return true;
+    },
+    acceptA(result){
+      if(['ACCESS_DENIED','ACCESS_KEY_NOT_CONFIGURED','WEB_APP_DISABLED'].includes(result?.error_code)){
+        invalidate();return true;
+      }
+      return ready();
+    },
+    syncA(){if(mode==='A'){if(pendingGasRequestId)fixedA=true;render();}}
+  };
+  const createClient=T.createClient({...options,notify:r=>{
+    if(r.kind==='waiting'){feedback('abReport',r.message);return;}
+    outcome=r.kind;
+    retryAllowed=!!attempt?.full && (outcome==='rejected'||outcome==='uncertain'&&r.checkedResult===true);
+    if(outcome==='rejected')invalidate();
+    feedback('abReport',r.message,outcome!=='success');
+    if(outcome==='success'){
+      const link=document.createElement('a');
+      link.href=r.sheet;link.target='_blank';link.rel='noopener noreferrer';link.textContent=r.name;
+      $('abReport').append(document.createElement('br'),link);
+    }
+    if(!inFlight())sessionStorage.removeItem(receiptKey);
+    render();
+  }});
+  function submitB(retry){
+    if(mode!=='B'||!ready()||busy||inFlight()||done()||!validB())return;
+    if(retry){
+      if(!retryAllowed||!attempt?.full||!confirm('保存先に作成済みの帳票がなく、処理も終了していますか？ 同じ要求IDで再送します。'))return;
+    }else{
+      if(attempt)return;
+      try{
+        attempt={...B.buildRequest(snapshot,$('abRaw').value,$('abCompany').checked,new Date(),crypto,BResponse),full:true};
+      }catch(e){feedback('abReport',e.message,true);return;}
+    }
+    // Keep only the lookup identifiers across a reload, never the B response.
+    try{sessionStorage.setItem(receiptKey,JSON.stringify(T.target(attempt)));}
+    catch{attempt=null;retryAllowed=false;outcome='';feedback('abReport','結果確認用の情報を保持できないため送信を中止しました。',true);render();return;}
+    retryAllowed=false;outcome='sending';render();
+    try{createClient.send(attempt,key(),retry);}
+    catch{outcome='uncertain';feedback('abReport','作成結果を確認してください。',true);render();}
+  }
+  $('abCreate').onclick=()=>submitB(false);
+  $('abRetry').onclick=()=>submitB(true);
+  $('abLookup').onclick=()=>{
+    if(!attempt||outcome!=='uncertain')return;
+    retryAllowed=false;outcome='lookup';render();
+    try{createClient.lookup(attempt);}catch{outcome='uncertain';feedback('abReport','結果を確認できませんでした。',true);render();}
+  };
+  $('abConnect').onclick=()=>openSettingsModal('sheets');
+  $('abCompany').onchange=()=>{if(outcome==='rejected'){attempt=null;outcome='';retryAllowed=false;feedback('abReport','');}syncButtons();};
+  function resetB(){
+    checked=null;attempt=null;outcome='';retryAllowed=false;
+    $('abCompany').checked=false;$('abCompanyRow').hidden=true;
+    feedback('abReport','');
+  }
+  function recoverB(){
+    const saved=sessionStorage.getItem(receiptKey);
+    if(!saved||fixedA)return;
+    const {id,token,caseId}=JSON.parse(saved);
+    const receipt={requestId:id,callbackToken:token,payload:JSON.stringify({
+      analysis_route:'B',schema_version:B.REQUEST_VERSION,report_version:B.REPORT_VERSION,request_id:id,case_id:caseId
+    })};
+    T.target(receipt);
+    mode='B';attempt=receipt;outcome='uncertain';
+    feedback('abReport','前回のB帳票の作成結果を確認してください。回答は再読み込み時に破棄されています。');
+  }
+  function pending(){return inFlight()||modeResumePending||H.aBusy(state());}
+  function locked(){return done()||busy||fixedA||!!snapshot||!!attempt||pending();}
   function render(){
     const b=mode==='B', blocked=locked(), waiting=pending();
     document.body.classList.toggle('ab-b',b);
@@ -119,12 +258,12 @@ window.startUnifiedPreview = function () {
       button.title=blocked?message:'';
     }
     $('abCancel').hidden=!blocked||busy||waiting;
-    $('abCancel').textContent=lastReportResult?.success?'同じ案件でもう一度分析':'分析を取り消して入力に戻る';
+    $('abCancel').textContent=done()?'同じ案件でもう一度分析':'分析を取り消して入力に戻る';
     $('newCaseBtn').disabled=busy||waiting;
     for(const id of ['workflowInputA','workflowInputB','workflowInputC','abSettings']) $(id).inert=blocked;
     for(const id of ['proposalCount','textLength','webMode','resetSettingsBtn']) $(id).disabled=blocked;
     $('abSettings').hidden=$('abSend').hidden=!b;
-    $('abReceive').hidden=!b||!snapshot;
+    $('abReceive').hidden=!b||(!snapshot&&!attempt);
     $('abPreviewText').hidden=!snapshot;
     $('abPrepare').disabled=$('abBack').disabled=busy;
     $('abPrepare').textContent=snapshot?'もう一度コピー':'プロンプトを作成してコピー';
@@ -133,6 +272,7 @@ window.startUnifiedPreview = function () {
     badge('jobText',!b,b?'URLのみでも可':'必須（新規調査・分析）');
     intro.textContent=b?'求人原稿がなくても、企業や求人のURLから調査を始められます。':aIntro;
     jobNote.textContent=b?'求人URL、公式サイト、追加参考ページ、原稿全文のいずれかが必要です。':aNote;
+    syncButtons();
     updateOfficialWebsiteUi();
     if(b&&!el.noOfficialWebsite.checked) badge('targetCompanyUrl',false,'任意');
   }
@@ -190,10 +330,14 @@ window.startUnifiedPreview = function () {
     }catch(e){feedback('abFeedback',e.message,true);}
     finally{busy=false;render();save();}
   };
-  $('abRaw').oninput=()=>{feedback('abResult','');render();};
+  $('abRaw').oninput=()=>{if(attempt&&outcome!=='rejected')return;resetB();feedback('abResult','');render();};
   $('abValidate').onclick=()=>{
-    if(!snapshot||busy)return;
+    if(!snapshot||busy||attempt)return;
     const result=BResponse.parseBResponse($('abRaw').value,snapshot.input);
+    checked={result,raw:$('abRaw').value};
+    $('abCompanyRow').hidden=!result.ok||!result.requiresCaseConfirmation;
+    $('abCompany').checked=false;
+    syncButtons();
     const messages=[result.ok?(result.requiresCaseConfirmation?'企業名の確認が必要です。':'構造検証に合格しました。'):'回答を確認してください。'];
     if(result.data)messages.push(result.data.summary);
     for(const [label,list] of [['停止',result.errors],['参考',result.warnings],['補正',result.normalized]]){
@@ -202,7 +346,7 @@ window.startUnifiedPreview = function () {
     feedback('abResult',messages.join('\n'),!result.ok);
   };
   function clearAnalysis(){
-    clearTimeout(timer);clearReturnGuide();fixedA=false;snapshot=null;
+    resetB();clearTimeout(timer);clearReturnGuide();fixedA=false;snapshot=null;
     for(const id of ['abRaw','abPrompt'])$(id).value='';
     $('abPreviewText').open=false;
     feedback('abResult','');feedback('abFeedback','');
@@ -213,7 +357,7 @@ window.startUnifiedPreview = function () {
   }
   $('abBack').onclick=$('abCancel').onclick=()=>{
     if(busy||pending()||!locked())return;
-    if(!lastReportResult?.success&&!confirm('分析を取り消しますか？ この画面の回答と検証結果を破棄し、案件情報と設定を残します。Gemini側の処理は停止しません。'))return;
+    if(!done()&&!confirm('分析を取り消しますか？ この画面の回答と検証結果を破棄し、案件情報と設定を残します。Gemini側の処理は停止しません。'))return;
     clearAnalysis();status('案件情報を残しました。分析方式を選択できます。');
   };
   $('newCaseBtn').onclick=()=>{
@@ -223,5 +367,7 @@ window.startUnifiedPreview = function () {
     el.employmentTypeHint.value='';el.noOfficialWebsite.checked=false;
     defaults();clearAnalysis();el.jobTitle.focus();
   };
-  render();
+  try{recoverB();}catch{status('前回の結果確認情報を読み込めません。保存先を確認してください。','error');}
+  updateConnectionUi();render();
+  if(enabled&&key().length>=24)scheduleGasConnectionVerification(500);
 };

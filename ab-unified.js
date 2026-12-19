@@ -1,9 +1,17 @@
 /* Isolated preview. Loaded only by index.html?unified=1. */
-window.startUnifiedPreview = function () {
+window.startUnifiedPreview = function (entry) {
   'use strict';
   const H = ModeHandoff, B = BApp;
   const q = selector => document.querySelector(selector);
   const extra = ['benchmark_mode','research_date','designated_benchmarks','comparison_focus'];
+  let changedElsewhere=false;
+  const anotherDraft=()=>changedElsewhere;
+  window.addEventListener('storage',event=>{
+    if(event.storageArea===localStorage&&(event.key===KEY||event.key===null)){
+      changedElsewhere=true;
+      $('abStale').hidden=false;
+    }
+  });
   const stored = readStored()?.data || {};
   let mode = stored.abMode === 'B' ? 'B' : 'A';
   let busy = false, snapshot = null, fixedA = false;
@@ -76,6 +84,13 @@ window.startUnifiedPreview = function () {
       </div>
       <div class="ab-feedback" role="status" id="abReport"></div>
     </article>`);
+  q('.ab-modes').insertAdjacentHTML('beforebegin',`
+    <div class="card ab-box" role="alert" id="abStale" hidden>別タブで案件が更新されました。このタブでは自動保存と新しい帳票の送信を停止しています。必要な入力を控えてから再読み込みしてください。</div>
+    <section class="card ab-box" id="abResume" hidden>
+      <strong id="abResumeMessage" role="status"></strong>
+      <div class="ab-actions"><button class="btn primary" id="abResumeRead"></button>
+        <button class="btn secondary" id="abResumeDismiss"></button></div>
+    </section>`);
   for(const item of B.modes) $('benchmark_mode').add(new Option(item,item));
   function defaults(){
     $('benchmark_mode').value=B.modes[0];
@@ -83,17 +98,26 @@ window.startUnifiedPreview = function () {
     $('designated_benchmarks').value=$('comparison_focus').value='';
   }
   defaults();
+  const initialExtra=Object.fromEntries(extra.map(id=>[id,$(id).value]));
   for(const id of extra){
     if(typeof stored.abExtra?.[id]==='string') $(id).value=stored.abExtra[id];
     $(id).addEventListener('input',save);
   }
   const readExtra=()=>Object.fromEntries(extra.map(id=>[id,$(id).value]));
-  window.abDraft=()=>({abMode:mode,abExtra:readExtra(),abFixedA:fixedA||stored.abFixedA===true});
+  const settingKeys=['proposalCount','textLength','webMode'];
+  const currentSettings=()=>Object.fromEntries(settingKeys.map(k=>[k,el[k].value]));
+  window.abDraft=()=>({abMode:mode,abExtra:readExtra(),abFixedA:fixedA||stored.abFixedA===true,abDefaults:stored.abDefaults});
   load();
   initWorkflowNavigation();
   fixedA=H.aProgress(state())||H.aBusy(state())||stored.abFixedA===true;
   if(fixedA) mode='A';
-  window.abDraft=()=>({abMode:mode,abExtra:readExtra(),abFixedA:fixedA});
+  let preferences=currentSettings();
+  for(const k of settingKeys){
+    if(Array.from(el[k].options).some(o=>o.value===stored.abDefaults?.[k]))preferences[k]=stored.abDefaults[k];
+    el[k].addEventListener('change',()=>{preferences[k]=el[k].value;save();});
+  }
+  $('resetSettingsBtn').addEventListener('click',()=>{preferences=currentSettings();save();});
+  window.abDraft=()=>({abMode:mode,abExtra:readExtra(),abFixedA:fixedA,abDefaults:preferences});
   const jobNote=$('jobUrl').closest('.field').querySelector('.note');
   const intro=q('#workflowInputA .sub');
   const aIntro=intro.textContent, aNote=jobNote.textContent;
@@ -147,7 +171,8 @@ window.startUnifiedPreview = function () {
     try{client.authenticate(requested);}catch{invalidate();status('接続確認を開始できませんでした。','error');}
   }
   function syncButtons(){
-    const sending=!!pendingGasRequestId||outcome==='sending'||outcome==='lookup';
+    const sending=reading||!!pendingGasRequestId||outcome==='sending'||outcome==='lookup';
+    if(target?.route==='B'&&!reading)$('abResumeRead').textContent=ready()?'前回の条件を読み込む':'接続設定を開く';
     el.gasAccessKey.disabled=$('clearGasSettingsBtn').disabled=sending;
     $('verifyGasConnectionBtn').disabled=sending||!!authClient;
     $('abCreate').disabled=!validB()||!ready()||!!attempt||busy;
@@ -171,7 +196,7 @@ window.startUnifiedPreview = function () {
   window.abSheets={
     verify,invalidate,
     allowA(result){
-      if(mode!=='A'||pendingGasRequestId||done()||!result||result!==lastValidation)return false;
+      if(modeResumePending||anotherDraft()||mode!=='A'||pendingGasRequestId||done()||!result||result!==lastValidation)return false;
       if(!ready()){openSettingsModal('sheets');status('共通の接続設定を確認してください。','error');return false;}
       return true;
     },
@@ -181,6 +206,7 @@ window.startUnifiedPreview = function () {
       }
       return ready();
     },
+    anotherDraft,
     syncA(){if(mode==='A'){if(pendingGasRequestId)fixedA=true;render();}}
   };
   const createClient=T.createClient({...options,notify:r=>{
@@ -198,7 +224,7 @@ window.startUnifiedPreview = function () {
     render();
   }});
   function submitB(retry){
-    if(mode!=='B'||!ready()||busy||inFlight()||done()||!validB())return;
+    if(modeResumePending||anotherDraft()||mode!=='B'||!ready()||busy||inFlight()||done()||!validB())return;
     if(retry){
       if(!retryAllowed||!attempt?.full||!confirm('保存先に作成済みの帳票がなく、処理も終了していますか？ 同じ要求IDで再送します。'))return;
     }else{
@@ -243,6 +269,7 @@ window.startUnifiedPreview = function () {
   function locked(){return done()||busy||fixedA||!!snapshot||!!attempt||pending();}
   function render(){
     const b=mode==='B', blocked=locked(), waiting=pending();
+    q('main > .grid').inert=modeResumePending;
     document.body.classList.toggle('ab-b',b);
     const message=waiting?'作成・復元の結果を確認するまで切り替えできません。':
       busy?'処理中です。': blocked?'分析方式を固定しています。変更するには入力に戻ってください。':
@@ -357,17 +384,88 @@ window.startUnifiedPreview = function () {
   }
   $('abBack').onclick=$('abCancel').onclick=()=>{
     if(busy||pending()||!locked())return;
+    panel.hidden=true;
     if(!done()&&!confirm('分析を取り消しますか？ この画面の回答と検証結果を破棄し、案件情報と設定を残します。Gemini側の処理は停止しません。'))return;
     clearAnalysis();status('案件情報を残しました。分析方式を選択できます。');
   };
   $('newCaseBtn').onclick=()=>{
     if(busy||pending())return;
     if(!confirm('新しい案件を開始しますか？ 案件情報、Bの比較条件、分析中の回答を消去します。共通の分析設定は残ります。'))return;
+    panel.hidden=true;
     for(const node of formInputs)node.value='';
     el.employmentTypeHint.value='';el.noOfficialWebsite.checked=false;
+    for(const k of settingKeys)el[k].value=preferences[k];
     defaults();clearAnalysis();el.jobTitle.focus();
   };
+  // Keep the previous form intact until the entire response has passed validation.
+  let target=null, stopRead=null, reading=false;
+  const panel=$('abResume');
+  function showResume(message){
+    panel.hidden=false;
+    $('abResumeMessage').textContent=message;
+    $('abResumeRead').hidden=!target||reading;
+    $('abResumeRead').textContent=target?.route==='B'&&!ready()?'接続設定を開く':'前回の条件を読み込む';
+    $('abResumeDismiss').textContent=target?'読み込みを中止':'閉じる';
+  }
+  function endResume(){
+    stopRead?.();stopRead=null;reading=false;target=null;modeResumePending=false;
+    panel.hidden=true;render();
+  }
+  function receive(input){
+    if(!target||!reading)return;
+    stopRead?.();stopRead=null;reading=false;
+    const route=target.route;
+    let next;
+    try{next=ABResume.normalize(route,input,preferences);}
+    catch{
+      render();showResume('前回の条件を確認できませんでした。現在の案件は保持しています。再試行するか読み込みを中止してください。');return;
+    }
+    if(inFlight()||H.aBusy(state())||anotherDraft()){
+      endResume();showResume('保存内容が変わったため復元を中止しました。最新の案件を確認してください。');return;
+    }
+    if((H.hasInput(state())||fixedA||snapshot||done()||extra.some(id=>$(id).value!==initialExtra[id]))&&
+       !confirm('現在の案件情報と分析結果を、'+route+'帳票の入力条件に置き換えますか？ 作成済みの帳票は残ります。')){
+      endResume();status('読み込みを中止しました。現在の案件を保持しています。');return;
+    }
+    target=null;modeResumePending=false;mode=route;
+    defaults();
+    for(const [field,value] of Object.entries(next.common)){
+      if(field==='noOfficialWebsite')el[field].checked=value;
+      else el[field].value=value;
+    }
+    if(next.extra)for(const id of extra)$(id).value=next.extra[id];
+    clearAnalysis();
+    showResume(route==='B'?'B帳票の入力を復元しました。調査基準日は前回の'+$('research_date').value+'です。必要に応じて変更してください。':
+      'A帳票の入力を復元しました。詳細設定はブラウザの保存値です。');
+  }
+  function readResume(){
+    if(!target||reading)return;
+    if(anotherDraft()){endResume();return;}
+    if(target.route==='B'&&!ready()){openSettingsModal('sheets');return;}
+    reading=true;render();showResume(target.route+'帳票の入力条件を読み込んでいます。');
+    try{
+      if(target.route==='A'){stopRead=ABResume.requestA(target,receive);return;}
+      const client=T.createClient({...options,notify:r=>{
+        if(r.kind!=='waiting')receive(r.kind==='resumed'?r.input:null);
+      }});
+      stopRead=()=>client.close();
+      client.resume(target,key());
+    }catch{receive(null);}
+  }
+  function startResume(entry){
+    if(!entry)return;
+    if(window.top!==window||location.origin!==B.ORIGIN||(entry.route==='B'&&!enabled)||pending()||anotherDraft()){
+      showResume('再分析を開始できません。正規の画面で、作成中の帳票や保存済みの案件を確認してください。');return;
+    }
+    try{target=ABResume.parse(entry);}
+    catch{showResume('再分析リンクが正しくありません。元帳票のリンクを開き直してください。');return;}
+    modeResumePending=true;render();
+    if(target.route==='A')readResume();
+    else showResume('B帳票を指定しました。共通の接続設定を確認し、前回の条件を読み込んでください。');
+  }
+  $('abResumeRead').onclick=readResume;
+  $('abResumeDismiss').onclick=endResume;
   try{recoverB();}catch{status('前回の結果確認情報を読み込めません。保存先を確認してください。','error');}
-  updateConnectionUi();render();
+  updateConnectionUi();render();startResume(entry);
   if(enabled&&key().length>=24)scheduleGasConnectionVerification(500);
 };

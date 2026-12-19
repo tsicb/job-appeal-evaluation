@@ -2,6 +2,20 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"/>
+<script>
+// Consume the original URL before fetching application assets.
+let abIncoming=(()=>{
+  const url=new URL(location.href);
+  const fromB=url.search==='?unified=1' && url.hash.startsWith('#b-resume=');
+  if(!fromB&&!url.searchParams.has('resume')&&!url.searchParams.has('token'))return null;
+  history.replaceState(null,'',url.pathname+'?unified=1');
+  if(fromB){
+    try{return {route:'B',link:decodeURIComponent(url.hash.slice('#b-resume='.length))};}
+    catch{return {route:'B',link:''};}
+  }
+  return {route:'A',link:url.href};
+})();
+</script>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="noindex,nofollow" name="robots"/>
 <meta content="noindex,nofollow" name="googlebot"/>
@@ -1561,7 +1575,7 @@ function applyResumeData(data){if(!data||typeof data!=="object")throw new Error(
 let modeResumePending=false;
 function loadResumeFromSheet(){const q=resumeQuery();if(!q.sheetId&&!q.token)return;if(!q.sheetId||!q.token){status("再分析リンクが不完全です。元のGoogle Sheetsからリンクを開き直してください。","error");return}if(ModeHandoff.aBusy(state())){status("作成結果を確認してから再分析してください。","error");return}modeResumePending=true;const callback="__jobAppealResume_"+Math.random().toString(36).slice(2,10),script=document.createElement("script");let finished=false;const cleanup=()=>{if(finished)return;finished=true;modeResumePending=false;clearTimeout(timer);try{delete window[callback]}catch{}script.remove()};const timer=setTimeout(()=>{cleanup();status("前回条件を取得できませんでした。通信状況を確認して再度シートのリンクを開いてください。","error")},15000);window[callback]=payload=>{cleanup();if(!payload||payload.success!==true){const msg=payload&&payload.message?payload.message:"再分析用データを取得できませんでした。";status(msg,"error");return}try{if(ModeHandoff.aBusy(state()))throw Error("作成結果を確認してから再分析してください。");if((ModeHandoff.hasInput(state())||ModeHandoff.aProgress(state()))&&!confirm("現在の保存済みA案件を前回の帳票条件に置き換えますか？")){clearResumeQuery();status("再分析を中止しました。現在の案件を保持します。");return}applyResumeData(payload.data)}catch(err){status("前回条件を読み込めませんでした: "+err.message,"error")}};const sep=GAS_WEB_APP_URL.includes("?")?"&":"?";script.src=GAS_WEB_APP_URL+sep+"mode=resume&spreadsheet_id="+encodeURIComponent(q.sheetId)+"&resume_token="+encodeURIComponent(q.token)+"&callback="+encodeURIComponent(callback)+"&_="+Date.now();script.onerror=()=>{cleanup();status("前回条件を取得できませんでした。Google Sheets作成サービスへ接続できません。","error")};document.head.appendChild(script);status("前回の分析条件を読み込んでいます…","warning")}
 function state(){return{caseId,gasRequestId,gasRequestCreatedAt,lastReportResult,pendingGasRequestId,gasCallbackToken,gasPollStartedAt,researchSent,proSent,promptCopyRecord,researchMethod:DEFAULTS.researchMethod,analysisMethod:DEFAULTS.analysisMethod,noOfficialWebsite:el.noOfficialWebsite.checked,...Object.fromEntries(Object.entries(el).filter(([k,v])=>v&&"value"in v&&!["researchPreview","proPreview","noOfficialWebsite"].includes(k)).map(([k,v])=>[k,v.value]))}}
-function save(){if(abPreview)window.abSheets?.syncA();try{localStorage.setItem(KEY,JSON.stringify(abPreview?{...state(),...window.abDraft?.()}:state()))}catch(e){console.warn(e)}}
+function save(){if(abPreview){window.abSheets?.syncA();if(window.abSheets?.anotherDraft())return;}try{localStorage.setItem(KEY,JSON.stringify(abPreview?{...state(),...window.abDraft?.()}:state()))}catch(e){console.warn(e)}}
 function readStored(){for(const k of[KEY,...OLD_KEYS]){const r=localStorage.getItem(k);if(r)try{return{key:k,data:JSON.parse(r)}}catch{}}return null}
 function load(){const stored=readStored();const d=stored?stored.data:null;caseId=d&&d.caseId?d.caseId:makeCaseId();restorePromptCopyRecord(d&&d.promptCopyRecord);if(d){if(stored.key!==KEY){const oldUrls=urlLines(d.companyUrls||"");el.targetCompanyUrl.value=d.targetCompanyUrl||oldUrls[0]||"";el.companyUrls.value=d.targetCompanyUrl?d.companyUrls||"":oldUrls.slice(1).join("\n")}Object.entries(el).forEach(([k,v])=>{if(!v||!("value"in v)||["researchPreview","proPreview","targetCompanyUrl","noOfficialWebsite","companyUrls"].includes(k))return;if(d[k]!=null)v.value=d[k]});if(stored.key===KEY){el.targetCompanyUrl.value=d.targetCompanyUrl||"";el.companyUrls.value=d.companyUrls||""}el.noOfficialWebsite.checked=Boolean(d.noOfficialWebsite);el.proposalCount.value=["5","7","10"].includes(String(d.proposalCount||""))?String(d.proposalCount):DEFAULTS.proposalCount;el.textLength.value=d.textLength||DEFAULTS.textLength;el.webMode.value=d.webMode||DEFAULTS.webMode;gasRequestId=d.gasRequestId||"";gasRequestCreatedAt=d.gasRequestCreatedAt||"";lastReportResult=d.lastReportResult||null;pendingGasRequestId=d.pendingGasRequestId||"";gasCallbackToken=d.gasCallbackToken||"";gasPollStartedAt=Number(d.gasPollStartedAt||0);researchSent=Boolean(d.researchSent);proSent=Boolean(d.proSent)}el.gasWebAppUrl.value=GAS_WEB_APP_URL;updateOfficialWebsiteUi();build();
  const restoredResearch=el.researchJsonInput.value.trim()?validateResearchInput({silent:true,restored:true}):null;
@@ -1620,14 +1634,15 @@ window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 if(abPreview){
  document.querySelector("main").inert=true;
  (async()=>{
-  for(const src of ["b-app.js","b-response.js","followup.js","b-transport.js","ab-unified.js"]){
+  for(const src of ["b-app.js","b-response.js","followup.js","b-transport.js","ab-resume.js","ab-unified.js"]){
    await new Promise((resolve,reject)=>{
     const script=document.createElement("script");
     script.onload=resolve;script.onerror=reject;script.src="./"+src;
     document.head.append(script);
    });
   }
-  window.startUnifiedPreview();
+  window.startUnifiedPreview(abIncoming);
+  abIncoming=null;
   document.querySelector("main").inert=false;
  })().catch(()=>status("統合版を読み込めませんでした。再読み込みしてください。","error"));
 }else initModeWorkflow();

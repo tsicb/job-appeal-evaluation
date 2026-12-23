@@ -3,7 +3,7 @@
 'use strict';
 const F=window.Followup,M=window.FollowupModes,$=id=>document.getElementById(id),GEMINI='https://gemini.google.com/app';
 const modeIds={auto:'modeAuto',free:'modeFree',report:'modeReport',lens:'modeLens'};
-const warnText={unsupported:'現在の接続先は営業メモの取得に未対応です。前回分析だけで続行できます。',limit:'営業メモが取得上限を超えています。帳票を修正して再読み込みするか、除外して続行してください。',invalid:'営業メモの形式を確認できません。帳票を修正して再読み込みするか、除外して続行してください。',read_error:'営業メモを取得できませんでした。再読み込みするか、除外して続行してください。'};
+const warnText={unsupported:'現在の接続先は営業メモの取得に未対応です。前回分析だけで続行できます。',limit:'営業メモが取得上限を超えています。Google Sheetsを修正して再読み込みするか、除外して続行してください。',invalid:'営業メモの形式を確認できません。Google Sheetsを修正して再読み込みするか、除外して続行してください。',read_error:'営業メモを取得できませんでした。再読み込みするか、除外して続行してください。'};
 let target=null,raw=null,memo=null,items=[],mode='auto',pending=null,template='',endpoint='',booted=false,active=true,connectionOpen=false,revision=0,copyBusy=false;
 function status(id,text,tone=''){const e=$(id);e.textContent=text;e.dataset.tone=tone;}
 function same(a,b){return !!(a&&b&&a.id===b.id&&a.token===b.token);}
@@ -81,14 +81,14 @@ function load(){
  clearData();let iframe,form;
  try{
   iframe=document.createElement('iframe');iframe.name='jae_f_preview_'+nonce;iframe.hidden=true;iframe.title='深掘りデータの取得';iframe.referrerPolicy='no-referrer';document.body.appendChild(iframe);
-  const p={nonce,frame:iframe.contentWindow,frameElement:iframe,timer:null};pending=p;p.timer=setTimeout(()=>{if(pending===p)failRead('読み込みがタイムアウトしました。接続状況や元帳票を確認して再試行してください。');},45000);
+  const p={nonce,frame:iframe.contentWindow,frameElement:iframe,timer:null};pending=p;p.timer=setTimeout(()=>{if(pending===p)failRead('読み込みがタイムアウトしました。接続状況や元のGoogle Sheetsを確認して再試行してください。');},45000);
   form=document.createElement('form');form.hidden=true;form.method='POST';form.action=endpoint;form.target=iframe.name;form.acceptCharset='UTF-8';
   for(const [name,value] of Object.entries(fields)){const x=document.createElement('input');x.type='hidden';x.name=name;x.value=value;form.appendChild(x);}
-  document.body.appendChild(form);status('readStatus','元帳票から分析結果を取得しています…');update();form.submit();
+  document.body.appendChild(form);status('readStatus','元のGoogle Sheetsから分析結果を取得しています…');update();form.submit();
  }catch{if(iframe&&!pending)iframe.remove();failRead('読み取り要求を送信できませんでした。');}finally{if(form)form.remove();}
 }
-function selectTarget(next){const changed=!same(target,next);if(changed&&hasDraft()&&!window.confirm('別の帳票を指定すると今回の相談・追加情報は消去されます。続けますか？'))return false;dispose();clearData();if(changed)clearConsultation();target=next;connectionOpen=$('key').value.trim().length<24;status('readStatus','対象を指定しました。'+(connectionOpen?'接続キーを入力してください。':''));update();if(booted&&!connectionOpen)load();return true;}
-window.addEventListener('message',e=>{if(!active||!F.acceptMessage(e,pending))return;const r=e.data.result;dispose();if(r.success!==true){if(r.error_code==='F_ACCESS_DENIED'||r.error_code==='ACCESS_DENIED')connectionOpen=true;failRead(typeof r.message==='string'?r.message:'元帳票を取得できませんでした。');return;}showData(r.data);});
+function selectTarget(next){const changed=!same(target,next);if(changed&&hasDraft()&&!window.confirm('別のGoogle Sheetsを指定すると今回の相談・追加情報は消去されます。続けますか？'))return false;dispose();clearData();if(changed)clearConsultation();target=next;connectionOpen=$('key').value.trim().length<24;status('readStatus','対象を指定しました。'+(connectionOpen?'接続キーを入力してください。':''));update();if(booted&&!connectionOpen)load();return true;}
+window.addEventListener('message',e=>{if(!active||!F.acceptMessage(e,pending))return;const r=e.data.result;dispose();if(r.success!==true){if(r.error_code==='F_ACCESS_DENIED'||r.error_code==='ACCESS_DENIED')connectionOpen=true;failRead(typeof r.message==='string'?r.message:'元のGoogle Sheetsを取得できませんでした。');return;}showData(r.data);});
 function generate(){if(!ready())throw Error('思考方式・営業メモの利用設定を確認してください。');return M.buildPrompt(template,raw,opts());}
 function preview(text){$('preview').value=text;$('previewDetails').hidden=false;}
 async function copy(openGemini){
@@ -127,12 +127,12 @@ if(window.top!==window||location.origin!==F.ORIGIN){active=false;status('readSta
 if(location.search){const original=location.href;try{history.replaceState(null,'',location.pathname);}catch{active=false;status('readStatus','URLを安全に初期化できませんでした。','error');update();return;}try{target=parse(original);}catch(e){status('readStatus',e.message,'error');}}
 try{const key=F.storedKey(window.localStorage);if(key){$('key').value=key;$('keyState').textContent='通常分析Aの保存済みキーを使用します。';}}catch{}
 connectionOpen=$('key').value.trim().length<24;
-window.addEventListener('pagehide',()=>{active=false;dispose();target=null;clearData();clearConsultation();$('key').value='';$('keyState').textContent='';$('reportLink').value='';if($('linkDialog').open)closeDialog();status('readStatus','元の帳票から開き直してください。');update();});
-window.addEventListener('pageshow',e=>{if(e.persisted){active=true;booted=!!template&&!!endpoint;connectionOpen=true;status('readStatus','元の帳票から開き直すか、有効なリンクを指定してください。');update();}});
+window.addEventListener('pagehide',()=>{active=false;dispose();target=null;clearData();clearConsultation();$('key').value='';$('keyState').textContent='';$('reportLink').value='';if($('linkDialog').open)closeDialog();status('readStatus','元のGoogle Sheetsから開き直してください。');update();});
+window.addEventListener('pageshow',e=>{if(e.persisted){active=true;booted=!!template&&!!endpoint;connectionOpen=true;status('readStatus','元のGoogle Sheetsから開き直すか、有効なリンクを指定してください。');update();}});
 update();
 Promise.all([fetch('./index.html',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'}),fetch('./lab/followup-analysis-v1.1.md',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'})]).then(async rs=>{
  if(rs.some(r=>!r.ok))throw Error('準備失敗');const [a,p]=await Promise.all(rs.map(r=>r.text()));if(!active)return;endpoint=F.endpointFromA(a);M.instructionPrefix(p);template=p;booted=true;
  if(target){status('readStatus',connectionOpen?'接続キーを入力してください。':'対象を指定しました。');update();if(!connectionOpen)load();}
- else{if(!$('readStatus').textContent||$('readStatus').textContent==='準備しています…')status('readStatus','元帳票から開いてください。');update();}
+ else{if(!$('readStatus').textContent||$('readStatus').textContent==='準備しています…')status('readStatus','元のGoogle Sheetsから開いてください。');update();}
 }).catch(()=>{if(active){status('readStatus','接続先またはF v1.1を準備できませんでした。ページを再読み込みしてください。','error');update();}});
 })();

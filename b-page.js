@@ -26,7 +26,7 @@ function sync(){
  $('attemptNote').hidden=!attempt||outcome==='success';
  $('resumePanel').hidden=!resumeTarget;$('resumeLoad').disabled=!enabled||!client||!resumeTarget||transmitting||busy||!!snapshot||!!attempt||$('gasKey').value.trim().length<24;$('resumeClear').disabled=transmitting||busy;
 }
-function ready(){const ok=validatedReady();status('readyStatus',ok?enabled?(authenticated()?'帳票化用データの検証と接続確認が完了しました。':'帳票化用データの検証が完了しました。接続を確認してください。'):'帳票化用データの検証が完了しました。GAS接続は未稼働です。':'',ok?'ok':'');}
+function ready(){const ok=validatedReady();status('readyStatus',ok?enabled?(authenticated()?'分析結果の検証と接続確認が完了しました。':'分析結果の検証が完了しました。接続を確認してください。'):'分析結果の検証が完了しました。GAS接続は未稼働です。':'',ok?'ok':'');}
 function clearAttempt(){attempt=null;outcome='';checkedSinceSend=false;$('created').hidden=true;$('createdName').textContent='';for(const id of ['sheetLink','folderLink']){$(id).removeAttribute('href');$(id).hidden=true;}status('createStatus','');}
 function transportUpdate(s){
  if(s.kind==='waiting'){status(operation==='resume'?'resumeStatus':operation==='auth'?'authStatus':'createStatus',s.message);sync();return;}
@@ -74,7 +74,7 @@ function lookup(){
 }
 function loadResume(){
  if(!enabled||!client||!resumeTarget||operation||busy||snapshot||attempt)return;
- if((values().target_company_name||values().job_title||values().job_text||raw.value)&&!confirm('現在のB画面の入力・回答を前回の帳票条件に置き換えますか？'))return;
+ if((values().target_company_name||values().job_title||values().job_text||raw.value)&&!confirm('現在のB画面の入力・回答を前回の分析条件に置き換えますか？'))return;
  operation='resume';sync();
  try{client.resume(resumeTarget,$('gasKey').value);}catch(e){operation='';status('resumeStatus',e.message,'error');sync();}
 }
@@ -181,8 +181,8 @@ if(!wasSwitch&&location.search&&window.top===window&&location.origin===A.ORIGIN)
  const original=location.href;
  try{history.replaceState(null,'',location.pathname);resumeTarget=F.parseLink(original);
   $('connectionDetails').open=true;
-  status('resumeStatus',enabled?'前回のB帳票を指定しました。接続キーを確認して読み込んでください。':'B再分析の接続は現在未稼働です。');
- }catch{resumeTarget=null;status('inputStatus','再分析リンクを確認できません。元帳票のBリンクから開いてください。','error');}
+  status('resumeStatus',enabled?'前回のBのGoogle Sheetsを指定しました。接続キーを確認して読み込んでください。':'B再分析の接続は現在未稼働です。');
+ }catch{resumeTarget=null;status('inputStatus','再分析リンクを確認できません。元のGoogle SheetsのBリンクから開いてください。','error');}
 }
 sync();boot();
 })();

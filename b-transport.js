@@ -30,7 +30,7 @@ function pollUrl(endpoint,job,callback){
 function readAuth(r){
  if(!obj(r)||typeof r.success!=='boolean')return null;
  if(r.success!==true)return {kind:'rejected',message:r.error_code==='ACCESS_DENIED'?'社内接続キーが一致しません。':'接続確認に失敗しました。'};
- if(r.authenticated!==true||r.web_app_enabled!==true||!GAS_VERSIONS.includes(r.app_version))return {kind:'unsupported',message:'B対応GASの稼働を確認できません。B帳票は送信しません。'};
+ if(r.authenticated!==true||r.web_app_enabled!==true||!GAS_VERSIONS.includes(r.app_version))return {kind:'unsupported',message:'B対応GASの稼働を確認できません。BのGoogle Sheetsは送信しません。'};
  return {kind:'authenticated',version:r.app_version,message:'B対応GASへの接続を確認しました。'};
 }
 function link(v,id,kind){
@@ -47,7 +47,7 @@ function readResult(r,job,direct){
   if(r.case_id!==job.caseId||r.schema_version!=='b-request-1.0'||r.report_version!=='b-report-1.0'||!GAS_VERSIONS.includes(r.app_version)||typeof r.spreadsheet_name!=='string'||!r.spreadsheet_name.trim())return null;
   const sheet=link(r.spreadsheet_url,r.spreadsheet_id,'sheet');
   if(!sheet)return null;
-  return {kind:'success',message:'B専用帳票を作成しました。',name:r.spreadsheet_name,sheet,folder:link(r.folder_url,r.folder_id,'folder')};
+  return {kind:'success',message:'BのGoogle Sheetsを作成しました。',name:r.spreadsheet_name,sheet,folder:link(r.folder_url,r.folder_id,'folder')};
  }
  if(r.error_code==='REQUEST_IN_PROGRESS')return {kind:'pending',message:'同じ要求を処理中です。結果を確認しています。'};
  if(direct&&preflight.includes(r.error_code))return {kind:'rejected',message:r.error_code==='ACCESS_DENIED'?'接続キーが一致しません。再度接続確認してください。':'生成前の確認で停止しました（'+r.error_code+'）。入力・接続状況を確認してください。'};
@@ -114,7 +114,7 @@ function createClient({window:w,document:doc,crypto,endpoint,F,A,enabled=ENABLED
  function start(kind,t,fields,retry=false){
   if(!enabled||closed||active)throw Error('接続機能は利用できません。');
   const j={kind,...t,retry,sawPending:false,deadline:now()+(kind==='auth'?45000:kind==='lookup'?45000:420000),timer:null,pollTimer:null,script:null,cb:null,frameElement:null,frame:null};
-  active=j;notify({kind:'waiting',message:kind==='resume'?'前回の入力条件を取得しています。':kind==='auth'?'接続確認中です。':kind==='lookup'?'同じ要求の作成結果を確認しています。':'B帳票の作成を要求しました。'});
+  active=j;notify({kind:'waiting',message:kind==='resume'?'前回の入力条件を取得しています。':kind==='auth'?'接続確認中です。':kind==='lookup'?'同じ要求の作成結果を確認しています。':'BのGoogle Sheetsの作成を要求しました。'});
   if(fields){
    const iframe=doc.createElement('iframe');iframe.name='jae_b_frame_'+randomHex(crypto,16);iframe.title='Bの接続・作成処理';iframe.hidden=true;iframe.referrerPolicy='no-referrer';
    const form=doc.createElement('form');form.method='POST';form.action=endpoint;form.target=iframe.name;form.acceptCharset='UTF-8';form.hidden=true;
@@ -125,7 +125,7 @@ function createClient({window:w,document:doc,crypto,endpoint,F,A,enabled=ENABLED
    }catch{finish(j,{kind:kind==='resume'?'resume_error':kind==='auth'?'auth_timeout':'uncertain',message:kind==='resume'?'再分析用の読み取り要求を送信できませんでした。':'送信の完了を確認できません。作成結果を確認してください。'});return;}
    finally{form.remove();}
   }
-  if(kind==='resume'){if(active===j)j.timer=w.setTimeout(()=>finish(j,{kind:'resume_error',message:'入力条件の取得がタイムアウトしました。元帳票・接続キー・対応GASを確認してください。'}),45000);}
+  if(kind==='resume'){if(active===j)j.timer=w.setTimeout(()=>finish(j,{kind:'resume_error',message:'入力条件の取得がタイムアウトしました。元のGoogle Sheets・接続キー・対応GASを確認してください。'}),45000);}
   else schedule(j,1200);
  }
  const message=e=>{const j=active;

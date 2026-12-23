@@ -4,7 +4,7 @@
 const ORIGIN='https://tsicb.github.io',ROOT='/job-appeal-evaluation/',A_KEY='job_appeal_prompt_maker_v5_3';
 const idPattern=/^[A-Za-z0-9_-]{20,120}$/,tokenPattern=/^[A-Za-z0-9]{20,100}$/;
 function parseLink(value){
- let u;try{u=new URL(String(value).trim());}catch{throw Error('元帳票の「この条件で再分析する」リンクを貼り付けてください。');}
+ let u;try{u=new URL(String(value).trim());}catch{throw Error('元のGoogle Sheetsの「この条件で再分析する」リンクを貼り付けてください。');}
  if(u.origin!==ORIGIN||![ROOT,ROOT+'index.html',ROOT+'b.html',ROOT+'followup.html'].includes(u.pathname)||u.username||u.password||u.hash)throw Error('このアプリの再分析リンクを指定してください。');
  if(Array.from(u.searchParams.keys()).length!==2||u.searchParams.getAll('resume').length!==1||u.searchParams.getAll('token').length!==1)throw Error('再分析リンクが不完全です。');
  const id=u.searchParams.get('resume'),token=u.searchParams.get('token');
@@ -17,7 +17,7 @@ function endpointFromA(source){
 }
 function storedKey(storage){try{const raw=storage.getItem(A_KEY),a=raw?JSON.parse(raw):null;return a&&typeof a.gasAccessKey==='string'?a.gasAccessKey.trim():'';}catch{return '';}}
 function requestFields(target,key,nonce){
- if(!target||!idPattern.test(target.id)||!tokenPattern.test(target.token))throw Error('対象帳票を指定してください。');
+ if(!target||!idPattern.test(target.id)||!tokenPattern.test(target.token))throw Error('対象のGoogle Sheetsを指定してください。');
  if(typeof key!=='string'||key.trim().length<24)throw Error('社内接続キーを確認してください。');
  if(!/^[a-f0-9]{32,64}$/.test(nonce))throw Error('要求を作成できません。');
  return {mode:'followup_read',spreadsheet_id:target.id,resume_token:target.token,access_key:key.trim(),callback_origin:ORIGIN,request_nonce:nonce};
@@ -39,7 +39,7 @@ function validateData(d){
  if(JSON.stringify(d).length>2000000)throw Error('分析データが大きすぎます。');return d;
 }
 function validateBData(d){
- if(d.schema_version!=='1.0'||!obj(d.input)||!obj(d.base)||!obj(d.counts)||!Array.isArray(d.warnings)||d.warnings.some(w=>typeof w!=='string'))throw Error('B帳票の取得形式を確認できません。');
+ if(d.schema_version!=='1.0'||!obj(d.input)||!obj(d.base)||!obj(d.counts)||!Array.isArray(d.warnings)||d.warnings.some(w=>typeof w!=='string'))throw Error('Bの分析結果の取得形式を確認できません。');
  const i=d.input,b=d.base,c=d.counts,a=b['分析結果'],meta=b['案件情報'],memo=b['確認メモ'],exec=b['実行条件（保存されている情報のみ）'];
  if(!str(i.target_company_name).trim()||!str(i.job_title).trim()||!str(i.job_text).trim()||/^［求人原稿全文の貼り付けなし/.test(i.job_text.trim()))throw Error('元原稿または案件情報が不足しています。');
  if(!obj(a)||!obj(meta)||!obj(memo)||!obj(exec)||exec.report_version!=='b-report-1.0'||!Array.isArray(b['資料の制約'])||!Array.isArray(b['読み取り時の参考チェック']))throw Error('B分析成果物が不足しています。');
@@ -50,7 +50,7 @@ function validateBData(d){
  const V=typeof module==='object'&&module.exports?require('./b-response.js'):globalThis.BResponse;
  if(!V)throw Error('B検証機能を準備できません。');
  const check=V.parseBResponse(JSON.stringify({...a,case_id:'f-b-validation'}),{...i,case_id:'f-b-validation'});
- if(!check.ok||check.normalized.length||(!check.canGenerate&&!(check.requiresCaseConfirmation&&exec.company_identity_confirmed==='true')))throw Error('B帳票の構造・根拠を確認できません。');
+ if(!check.ok||check.normalized.length||(!check.canGenerate&&!(check.requiresCaseConfirmation&&exec.company_identity_confirmed==='true')))throw Error('Bの分析結果の構造・根拠を確認できません。');
  const n=check.counts,expected={analysis:0,strength:n.strengths,priority:n.proposals,sales:n.proposals,story:n.story,sources:n.sources,coverage:0,unresolved:a.research.limitations.length,review:Array.isArray(memo.warnings)?memo.warnings.length:-1,proposals:n.proposals,facts:n.facts,targets:n.targets,benchmarks:n.benchmarks,questions:n.questions,references:n.references};
  if(!Array.isArray(memo.normalized)||Object.keys(expected).some(k=>!Number.isSafeInteger(c[k])||c[k]<0||c[k]!==expected[k]))throw Error('取得したB分析件数に不整合があります。');
  if(JSON.stringify(d).length>2000000)throw Error('分析データが大きすぎます。');

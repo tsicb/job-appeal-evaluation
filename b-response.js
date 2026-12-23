@@ -66,7 +66,7 @@ function parseBResponse(raw,input){
  try{parsed=JSON.parse(body);}catch{error('JSON_PARSE','$','完全な単一JSONとして読み込めません。途中停止・不正な引用符等を確認してください。');return result(null);}
  if(!obj(parsed)){error('ROOT_TYPE','$','単一のJSONオブジェクトが必要です。');return result(null);}
  const rootKeys=['schema_version','variant','case_id','case','summary','research',...sections,'sales_story','complete'];
- function unknown(o,keys,path){for(const k of Object.keys(o))if(!keys.includes(k))warn('UNKNOWN_KEY',path+'.'+k,'未定義のキーは正式帳票に展開しません。');}
+ function unknown(o,keys,path){for(const k of Object.keys(o))if(!keys.includes(k))warn('UNKNOWN_KEY',path+'.'+k,'未定義のキーはGoogle Sheetsに展開しません。');}
  if(own(parsed,'diagnosis'))error('DIAGNOSIS_FORBIDDEN','diagnosis','B集中型では網羅原稿診断を受け付けません。');
  unknown(parsed,rootKeys,'$');
  for(const k of rootKeys)if(!own(parsed,k))error('REQUIRED_KEY',k,'必須キーがありません。');

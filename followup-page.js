@@ -8,7 +8,7 @@ function update(){const busy=!!pending,ready=active&&!!data&&!!template&&!!$('qu
  $('reportLink').disabled=!active||busy;$('forgetLink').disabled=!active||busy||(!target&&!$('reportLink').value);$('key').disabled=!active||busy;
  $('loadReport').disabled=!active||busy||(!target&&!$('reportLink').value.trim())||!booted||$('key').value.trim().length<24;
  $('cancelRead').disabled=!active||!busy;$('copyPrompt').disabled=!ready;$('downloadPrompt').disabled=!ready;}
-function invalidatePreview(){$('preview').value='';$('previewDetails').hidden=true;status('outputStatus',data?'相談を入力し、コピーまたはTXT保存を選択してください。':'帳票の取得と相談入力が必要です。');update();}
+function invalidatePreview(){$('preview').value='';$('previewDetails').hidden=true;status('outputStatus',data?'相談を入力し、コピーまたはTXT保存を選択してください。':'分析結果の取得と相談入力が必要です。');update();}
 function clearData(){data=null;$('reportSummary').hidden=true;['company','job','location','analysisRoute','countAnalysis','countStrength','countSources','detailsCount','warnings'].forEach(id=>{$(id).textContent='';});invalidatePreview();}
 function clearConsultation(){$('question').value='';$('extra').value='';$('allowWeb').checked=true;invalidatePreview();}
 function dispose(){const p=pending;if(!p)return;pending=null;clearTimeout(p.timer);p.frameElement.remove();update();}
@@ -20,13 +20,13 @@ function load(){
  if(!target)return;clearData();
  let nonce,fields;try{nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');fields=F.requestFields(target,$('key').value,nonce);}catch(e){status('readStatus',e.message,'error');return;}
  const iframe=document.createElement('iframe');iframe.name='jae_f_'+nonce;iframe.hidden=true;iframe.title='深掘りデータの取得';iframe.referrerPolicy='no-referrer';document.body.appendChild(iframe);
- pending={nonce,frame:iframe.contentWindow,frameElement:iframe,timer:setTimeout(()=>{dispose();clearData();status('readStatus','読み込みがタイムアウトしました。対応GASの導入状況・接続キー・元帳票を確認してください。','error');},45000)};
+ pending={nonce,frame:iframe.contentWindow,frameElement:iframe,timer:setTimeout(()=>{dispose();clearData();status('readStatus','読み込みがタイムアウトしました。対応GASの導入状況・接続キー・元のGoogle Sheetsを確認してください。','error');},45000)};
  const form=document.createElement('form');form.hidden=true;form.method='POST';form.action=endpoint;form.target=iframe.name;form.acceptCharset='UTF-8';
  for(const [name,value] of Object.entries(fields)){const x=document.createElement('input');x.type='hidden';x.name=name;x.value=value;form.appendChild(x);}
- document.body.appendChild(form);status('readStatus','元帳票から分析結果を取得しています…');update();
+ document.body.appendChild(form);status('readStatus','元のGoogle Sheetsから分析結果を取得しています…');update();
  try{form.submit();}catch{dispose();status('readStatus','読み取り要求を送信できませんでした。','error');}finally{form.remove();}
 }
-window.addEventListener('message',e=>{if(!F.acceptMessage(e,pending))return;const r=e.data.result;dispose();if(r.success!==true){clearData();status('readStatus',typeof r.message==='string'?r.message:'元帳票を取得できませんでした。','error');return;}showData(r.data);});
+window.addEventListener('message',e=>{if(!F.acceptMessage(e,pending))return;const r=e.data.result;dispose();if(r.success!==true){clearData();status('readStatus',typeof r.message==='string'?r.message:'元のGoogle Sheetsを取得できませんでした。','error');return;}showData(r.data);});
 function generate(){return F.buildPrompt(template,data,$('question').value,$('extra').value,$('allowWeb').checked);}
 function preview(text){$('preview').value=text;$('previewDetails').hidden=false;}
 async function copy(){let text;try{text=generate();preview(text);if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error('clipboard');await navigator.clipboard.writeText(text);if($('preview').value===text)status('outputStatus','コピーしました（'+text.length.toLocaleString('ja-JP')+'文字）。Geminiの新規チャットに貼り付けてください。','success');}catch(e){if(text&&$('preview').value===text){$('previewDetails').open=true;$('preview').focus();$('preview').select();status('outputStatus','自動コピーできませんでした。表示された全文を手動コピーするかTXTで保存してください。','error');}else if(!text)status('outputStatus',e.message,'error');}}
@@ -43,5 +43,5 @@ if(location.search){const original=location.href;try{history.replaceState(null,'
 try{const key=F.storedKey(window.localStorage);if(key){$('key').value=key;$('keyState').textContent='通常分析Aで保存済みのキーを読み込みました。このページでは保存・変更しません。';}}catch{}
 window.addEventListener('pagehide',()=>{dispose();target=null;clearData();$('key').value='';$('reportLink').value='';$('question').value='';$('extra').value='';$('targetState').textContent='対象未指定';status('readStatus','対象を再指定してください。');update();});
 update();
-Promise.all([fetch('./index.html',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'}),fetch('./lab/followup-analysis-v1.0.md',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'})]).then(async rs=>{if(rs.some(r=>!r.ok))throw Error('準備ファイル取得失敗');const [a,p]=await Promise.all(rs.map(r=>r.text()));endpoint=F.endpointFromA(a);F.instructionPrefix(p);template=p;booted=true;status('readStatus',target?'対象を指定しました。分析結果を読み込んでください。':'元帳票の再分析リンクを指定してください。');update();}).catch(()=>{status('readStatus','接続先またはF v1.0を準備できませんでした。ページを再読み込みしてください。','error');update();});
+Promise.all([fetch('./index.html',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'}),fetch('./lab/followup-analysis-v1.0.md',{cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer'})]).then(async rs=>{if(rs.some(r=>!r.ok))throw Error('準備ファイル取得失敗');const [a,p]=await Promise.all(rs.map(r=>r.text()));endpoint=F.endpointFromA(a);F.instructionPrefix(p);template=p;booted=true;status('readStatus',target?'対象を指定しました。分析結果を読み込んでください。':'元のGoogle Sheetsの再分析リンクを指定してください。');update();}).catch(()=>{status('readStatus','接続先またはF v1.0を準備できませんでした。ページを再読み込みしてください。','error');update();});
 })();

@@ -59,7 +59,7 @@ function buildPrompt(template,raw,opts){
  const question=str(opts.question),extra=str(opts.extra);let instruction,selection=null;
  if(opts.mode==='auto')instruction=AUTO;
  if(opts.mode==='free'){if(!question.trim())throw Error('今回の相談を入力してください。');instruction='USERの今回の相談を中心に答える。必要に応じて関連する発見を加えるが、本人の問いを置き去りにしない。';}
- if(opts.mode==='report'){const item=candidates(d).find(x=>x.id===opts.selection);if(!item)throw Error('帳票の分析項目を選んでください。');selection=item.reference;instruction='指定された前回の分析項目を起点に、その背景、意味、別解釈、未確認事項、実務への展開を考える。指定項目の単なる再掲や独立事実化を避け、必要な他のBASE項目と関連付ける。';}
+ if(opts.mode==='report'){const item=candidates(d).find(x=>x.id===opts.selection);if(!item)throw Error('前回の分析項目を選んでください。');selection=item.reference;instruction='指定された前回の分析項目を起点に、その背景、意味、別解釈、未確認事項、実務への展開を考える。指定項目の単なる再掲や独立事実化を避け、必要な他のBASE項目と関連付ける。';}
  if(opts.mode==='lens'){const lens=LENSES.find(x=>x.id===opts.selection);if(!lens)throw Error('思考の切り口を選んでください。');selection={lens:lens.id,label:lens.label};instruction=lens.instruction+' 案件固有のJ/BASE/MEMO/USERに結び付け、選択した切り口を起点として必要な関連考察を行う。明示的な制約とUSERが矛盾する場合は確認前提の分岐を示す。';}
  if(opts.useMemo&&memo.status!=='ok')throw Error('使用できる営業メモがありません。');
  if(!['ok','empty','absent'].includes(memo.status)&&opts.ackMemoUnavailable!==true)throw Error('営業メモを取得できていません。除外して続行するか確認してください。');

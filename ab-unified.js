@@ -18,7 +18,7 @@ window.startUnifiedAnalysis = function (entry) {
   const style = document.createElement('style');
   style.textContent = `
     .ab-unified [hidden],
-    .ab-b .stageCard,.ab-b .stagebar,.ab-b #nextActionBar,.ab-b #returnGuide{display:none!important}
+    .ab-b .stageCard:not(#abSend),.ab-b .stagebar,.ab-b #nextActionBar,.ab-b #returnGuide{display:none!important}
     .ab-modes{margin-bottom:6px}
     .ab-modes button[aria-current=page]:disabled{opacity:1}
     .ab-info{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;
@@ -59,16 +59,7 @@ window.startUnifiedAnalysis = function (entry) {
         <textarea id="designated_benchmarks"></textarea></label>
       <label>特に比較したい観点<textarea id="comparison_focus"></textarea></label>
     </article>
-    <article id="abSend" class="card ab-box" hidden>
-      <div class="workflowLabel"><span class="stepToken">STEP 2</span> 企業強み集中型</div>
-      <h2>分析プロンプトをコピー</h2>
-      <p class="sub">コピーした指示をGeminiの新しいチャットに貼り付けてください。</p>
-      <div class="ab-actions"><button class="btn primary" id="abPrepare">プロンプトを作成してコピー</button>
-        <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Geminiを開く</a></div>
-      <div class="ab-feedback" id="abFeedback" role="status"></div>
-      <details hidden id="abPreviewText"><summary>プロンプトを確認</summary>
-        <textarea id="abPrompt" aria-label="Bプロンプト" readonly></textarea></details>
-    </article>
+    <div id="abSendSlot"></div>
     <article id="abReceive" class="card ab-box" hidden>
       <div class="workflowLabel"><span class="stepToken">STEP 3</span> 分析回答の確認</div>
       <label>Geminiの回答全文<textarea id="abRaw" placeholder="回答をここに貼り付けてください"></textarea></label>
@@ -91,6 +82,26 @@ window.startUnifiedAnalysis = function (entry) {
       <div class="ab-actions"><button class="btn primary" id="abResumeRead"></button>
         <button class="btn secondary" id="abResumeDismiss"></button></div>
     </section>`);
+  // Use the same STEP 2 markup and model guidance, with independent B controls.
+  const send=$('workflowStep2').cloneNode(true);
+  send.id='abSend';send.hidden=true;send.removeAttribute('data-workflow-step');
+  const ids={openResearchHeroBtn:'abOpen',copyResearchBtn:'abPrepare',refreshBtn:'abRefresh',researchPromptPreview:'abPrompt'};
+  for(const node of send.querySelectorAll('[id]')){
+    if(ids[node.id])node.id=ids[node.id];else node.removeAttribute('id');
+  }
+  const part=selector=>send.querySelector(selector);
+  part('.systemToken').textContent='企業強み集中型';
+  part('.workflowLabel').insertAdjacentHTML('beforeend','<span class="stepStateToken current" id="abStepState">▶ 次にここ</span>');
+  part('h2').textContent='分析プロンプトをコピー';
+  part('.head .sub').textContent='企業の強みや採用戦略、商談で確認したいことを一度に分析します。';
+  part('.modelGuide small:last-child').textContent='標準：企業強み集中型プロンプト v'+B.PROMPT_VERSION;
+  part('#abOpen').setAttribute('aria-label','分析プロンプトをコピーしてGeminiを開く');
+  part('.operationDesc').textContent='分析プロンプトをコピーし、Geminiを新しいタブで開きます。';
+  part('details').id='abPreviewText';
+  part('summary h3').textContent='分析プロンプトの内容を確認';
+  part('#abPrompt').setAttribute('aria-label','Bプロンプト');
+  part('.miniActions').insertAdjacentHTML('afterend','<div class="ab-feedback" id="abFeedback" role="status"></div>');
+  $('abSendSlot').replaceWith(send);
   for(const item of B.modes) $('benchmark_mode').add(new Option(item,item));
   function defaults(){
     $('benchmark_mode').value=B.modes[0];
@@ -189,7 +200,11 @@ window.startUnifiedAnalysis = function (entry) {
     $('abValidate').disabled=!!attempt||!snapshot||busy||!$('abRaw').value.trim();
     $('abBack').disabled=busy||inFlight();
     $('abBack').textContent=$('abCancel').textContent;
-    $('abPrepare').disabled=busy||!!attempt;
+    $('abPrepare').disabled=$('abOpen').disabled=$('abRefresh').disabled=busy||!!attempt||loading;
+    send.classList.toggle('workflow-current',!sent&&!attempt);
+    send.classList.toggle('workflow-done',sent||!!attempt);
+    $('abStepState').className='stepStateToken '+(sent?'done':'current');
+    $('abStepState').textContent=sent?'✓ 完了':'▶ 次にここ';
     if(mode==='A'){
       const frozen=H.aBusy(state())||done();
       for(const id of ['researchJsonInput','jsonInput','clearResearchBtn','clearJsonBtn','validateJsonBtn','validateResearchBtn']){
@@ -296,9 +311,9 @@ window.startUnifiedAnalysis = function (entry) {
     for(const id of ['proposalCount','textLength','webMode','resetSettingsBtn']) $(id).disabled=blocked;
     $('abSettings').hidden=$('abSend').hidden=!b;
     $('abReceive').hidden=!b||(!snapshot&&!attempt);
-    $('abPreviewText').hidden=!snapshot;
+    if(b&&!template&&!loading&&!loadError)preload();
     $('abPrepare').disabled=$('abBack').disabled=busy;
-    $('abPrepare').textContent=snapshot?'もう一度コピー':'プロンプトを作成してコピー';
+
     $('abValidate').disabled=!snapshot||busy||!$('abRaw').value.trim();
     badge('jobTitle',b,b?'必須':'推奨');
     badge('jobText',!b,b?'URLのみでも可':'必須（新規調査・分析）');
@@ -337,31 +352,80 @@ window.startUnifiedAnalysis = function (entry) {
       fixedA=true;render();save();
     }
   });
-  $('abPrepare').onclick=async()=>{
-    if(mode!=='B'||busy||pending())return;
+  // Load before the gesture so opening a tab never waits for network I/O.
+  let template='', loading=false, loadError=false, draft=null, sent=false;
+  async function preload(){
+    loading=true;loadError=false;
+    try{
+      const response=await fetch(B.TEMPLATE_PATH,{cache:'no-store'});
+      if(!response.ok)throw Error();
+      const text=await response.text();B.instructionPrefix(text);template=text;
+    }catch{
+      loadError=true;feedback('abFeedback','プロンプトを読み込めませんでした。ボタンを押すと再試行します。',true);
+    }finally{
+      loading=false;syncButtons();
+      if(mode==='B'&&$('abPreviewText').open&&template)preview();
+    }
+  }
+  function prepare(){
+    if(snapshot)return snapshot;
+    const fields=H.toRoute('B',state());
+    if(fields.no_official_website)fields.target_company_url='';
+    const input={...fields,...readExtra()},signature=JSON.stringify(input);
+    if(draft?.signature!==signature)draft={signature,value:B.createSnapshot(input,template,new Date(),crypto)};
+    return draft.value;
+  }
+  function preview(){
+    if(!template||loading||attempt)return;
+    try{
+      const current=prepare();
+      $('abPrompt').value=B.buildPrompt(template,current.input);
+      feedback('abFeedback','プロンプトを更新しました。');
+    }catch(e){$('abPrompt').value='';feedback('abFeedback',e.message,true);}
+  }
+  $('abPrompt').addEventListener('copy',()=>{
+    const box=$('abPrompt');
+    if(mode!=='B'||!draft||busy||attempt||pending()||box.selectionStart===box.selectionEnd)return;
+    if(prepare().prompt!==box.value)return;
+    snapshot=draft.value;sent=true;render();save();
+  });
+  $('abPreviewText').ontoggle=()=>{if($('abPreviewText').open&&!snapshot)preview();};
+  for(const id of [...H.fields.map(([id])=>id),...extra]){
+    $(id).addEventListener('input',()=>{
+      if(!snapshot){draft=null;$('abPrompt').value='';$('abPreviewText').open=false;}
+    });
+  }
+  async function runB(action){
+    if(mode!=='B'||busy||pending()||attempt||loading)return;
+    if(!template){
+      await preload();
+      if(template)feedback('abFeedback','準備できました。もう一度操作してください。');
+      return;
+    }
+    if(action==='refresh'){if(!snapshot)draft=null;preview();return;}
     busy=true;render();
     try{
-      if(!snapshot){
-        const fields=H.toRoute('B',state());
-        if(fields.no_official_website)fields.target_company_url='';
-        const input={...fields,...readExtra()};
-        feedback('abFeedback','分析プロンプトを準備しています。');
-        const response=await fetch(B.TEMPLATE_PATH,{cache:'no-store'});
-        if(!response.ok)throw Error('プロンプトを読み込めません。再度お試しください。');
-        snapshot=B.createSnapshot(input,await response.text(),new Date(),crypto);
-        $('abPrompt').value=snapshot.prompt;
-      }
+      snapshot=prepare();
+      $('abPrompt').value=snapshot.prompt;
       try{
-        await copyText(snapshot.prompt);
+        if(action==='open'){
+          if(!copyTextSync(snapshot.prompt))throw Error();
+          window.open(GEMINI_RESEARCH,'_blank','noopener,noreferrer');
+        }else await copyText(snapshot.prompt);
+        sent=true;showCopyToast('✓ コピーしました');
         feedback('abFeedback','コピーしました。Geminiで分析後、この下に回答を貼り付けてください。');
+        $('abFeedback').insertAdjacentHTML('beforeend',' <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Geminiを開く</a>');
       }catch{
-        $('abPreviewText').hidden=false;$('abPreviewText').open=true;
-        $('abPrompt').select();
+        $('abPreviewText').open=true;$('abPrompt').select();
         feedback('abFeedback','自動コピーできませんでした。表示された全文をコピーしてください。',true);
+        $('abFeedback').insertAdjacentHTML('beforeend',' <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Geminiを開く</a>');
       }
     }catch(e){feedback('abFeedback',e.message,true);}
     finally{busy=false;render();save();}
-  };
+  }
+  $('abOpen').onclick=()=>runB('open');
+  $('abPrepare').onclick=()=>runB('copy');
+  $('abRefresh').onclick=()=>runB('refresh');
   $('abRaw').oninput=()=>{if(attempt&&outcome!=='rejected')return;resetB();feedback('abResult','');render();};
   $('abValidate').onclick=()=>{
     if(!snapshot||busy||attempt)return;
@@ -378,7 +442,7 @@ window.startUnifiedAnalysis = function (entry) {
     feedback('abResult',messages.join('\n'),!result.ok);
   };
   function clearAnalysis(){
-    resetB();clearTimeout(timer);clearReturnGuide();fixedA=false;snapshot=null;
+    resetB();clearTimeout(timer);clearReturnGuide();fixedA=false;snapshot=null;draft=null;sent=false;
     for(const id of ['abRaw','abPrompt'])$(id).value='';
     $('abPreviewText').open=false;
     feedback('abResult','');feedback('abFeedback','');
